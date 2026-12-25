@@ -1,0 +1,264 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #E4E7EA;
+  --fg: #111214;
+  --panel: #F6F7F8;
+  --field: #F3F4F5;
+  --hover: #2E3034;
+  --photo: #E4E7EA;
+  --glass: rgba(255, 255, 255, 0.78);
+  --scrim: rgba(17, 18, 20, 0.32);
+
+  --line: color-mix(in srgb, var(--fg) 20%, transparent);
+  --line-soft: color-mix(in srgb, var(--fg) 14%, transparent);
+  --card: color-mix(in srgb, var(--fg) 7%, transparent);
+  --ring: color-mix(in srgb, var(--fg) 15%, transparent);
+  --skel: color-mix(in srgb, var(--fg) 10%, transparent);
+  --muted: color-mix(in srgb, var(--fg) 72%, var(--bg));
+
+  --err-bg: #FBE3E2;
+  --err-fg: #8C1D18;
+  --err-line: #B3261E;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --shadow-float: 0 10px 40px rgba(0, 0, 0, 0.12);
+  --shadow-lift: 0 20px 50px rgba(0, 0, 0, 0.2);
+  --shadow-hero: 0 40px 100px rgba(0, 0, 0, 0.28);
+  --shadow-drawer: -30px 0 80px rgba(0, 0, 0, 0.25);
+
+  --cta-clearance: 0px;
+}
+
+.dark {
+  --bg: #141516;
+  --fg: #ECEDEE;
+  --panel: #1C1D20;
+  --field: #1C1D1F;
+  --hover: #C9CBCE;
+  --photo: #E4E7EA;
+  --glass: rgba(28, 29, 32, 0.8);
+  --scrim: rgba(0, 0, 0, 0.56);
+
+  --line: color-mix(in srgb, var(--fg) 20%, transparent);
+  --line-soft: color-mix(in srgb, var(--fg) 14%, transparent);
+  --card: color-mix(in srgb, var(--fg) 8%, transparent);
+  --ring: color-mix(in srgb, var(--fg) 18%, transparent);
+  --skel: color-mix(in srgb, var(--fg) 10%, transparent);
+  --muted: color-mix(in srgb, var(--fg) 75%, var(--bg));
+
+  --err-bg: #2A1215;
+  --err-fg: #FFB3B6;
+  --err-line: #FF8D92;
+}
+
+html.theme-switching,
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+}
+
+html {
+  background-color: var(--bg);
+  color: var(--fg);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--fg);
+  min-height: 100dvh;
+  overflow-x: clip;
+}
+
+/* Signature condensed display voice (The One Voice Rule) */
+.font-display-condensed {
+  font-family: 'Archivo Variable', 'Archivo', 'Arial Narrow', sans-serif;
+  font-stretch: 62%;
+  font-variation-settings: 'wdth' 62;
+  font-weight: 900;
+  text-transform: uppercase;
+  line-height: 0.82;
+  letter-spacing: -0.01em;
+}
+
+.font-display-title {
+  font-family: 'Archivo Variable', 'Archivo', 'Arial Narrow', sans-serif;
+  font-stretch: 75%;
+  font-variation-settings: 'wdth' 75;
+  font-weight: 700;
+  text-transform: uppercase;
+  line-height: 0.94;
+}
+
+.font-wordmark {
+  font-family: 'Archivo Variable', 'Archivo', 'Arial Narrow', sans-serif;
+  font-stretch: 62%;
+  font-variation-settings: 'wdth' 62;
+  font-weight: 800;
+  text-transform: uppercase;
+  line-height: 1;
+  letter-spacing: 0.01em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Focus ring matching DESIGN.md */
+:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+/* Card hover second-photo sheet reveal */
+.card-sheet-img {
+  clip-path: inset(100% 0% 0% 0% round 24px);
+  transform: scale(1.06);
+  transition:
+    clip-path 320ms var(--ease-out),
+    transform 320ms var(--ease-out);
+}
+
+@media (hover: hover) {
+  .group\/piece:hover .card-sheet-img,
+  .group\/piece:focus-within .card-sheet-img {
+    clip-path: inset(0% 0% 0% 0% round 24px);
+    transform: scale(1);
+    transition:
+      clip-path 500ms var(--ease-out),
+      transform 500ms var(--ease-out);
+  }
+
+  .card-quick-add {
+    opacity: 0;
+    transform: translateY(10px);
+    pointer-events: none;
+    transition:
+      opacity 220ms var(--ease-out),
+      transform 260ms var(--ease-out);
+  }
+
+  .group\/piece:hover .card-quick-add,
+  .group\/piece:focus-within .card-quick-add {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+  }
+}
+
+/* Glass pill surface */
+.glass-pill {
+  background-color: var(--glass);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow: var(--shadow-float);
+}
+
+/* Fixed white glass over Pale Photo Ground (#E4E7EA) in BOTH themes */
+.photo-glass {
+  background-color: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  color: #111214;
+}
+
+/* Scrollbar polish */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--fg) 18%, transparent);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--fg) 32%, transparent);
+}
+
+/* Marquee editorial ribbon */
+@keyframes selava-marquee {
+  0% {
+    transform: translate3d(0%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.marquee-track {
+  animation: selava-marquee 38s linear infinite;
+}
+
+.group:hover .marquee-track {
+  animation-play-state: paused;
+}
+
+/* Skip link for keyboard accessibility */
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 16px;
+  z-index: 100;
+  background: var(--fg);
+  color: var(--bg);
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  transition: top 160ms var(--ease-out);
+}
+.skip-link:focus {
+  top: 16px;
+}
+
+/* Clean minimalist invoice print styles */
+@media print {
+  header,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #111214 !important;
+  }
+}
+
+/* Reduced motion honors DESIGN.md */
+@media (prefers-reduced-motion: reduce) {
+  .card-sheet-img {
+    clip-path: none !important;
+    opacity: 0;
+    transform: none !important;
+    transition: opacity 220ms ease !important;
+  }
+  .group\/piece:hover .card-sheet-img {
+    opacity: 1;
+  }
+  .marquee-track {
+    animation: none !important;
+  }
+  .animate-pop,
+  .animate-spark,
+  .animate-rise,
+  .animate-roll {
+    animation: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+}
