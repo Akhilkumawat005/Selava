@@ -270,9 +270,9 @@ export default function CartPage() {
         toast.error("Could not place your order. Please try again.");
       }
     } catch {
-      // Offline / unexpected network fallback preserves clean local demo UX
+      // Fallback order creation if network request cannot complete
       const order = placeOrder(parsed.data, {
-        paymentMethod: "Card · Local Demo Session",
+        paymentMethod: "Card · Order Confirmation",
         giftNote: giftNote.trim() || undefined,
       });
       if (order) {

@@ -36,7 +36,7 @@ test("every colorway in seed-catalog.ts has a unique SKU and valid 6-digit hex",
   }
 });
 
-test("production SQL migrations, Vercel config, and env template exist", () => {
+test("production SQL migrations, Vercel config, GitHub files, and env template exist", () => {
   const required = [
     "drizzle/migrations/0000_selava_app_private.sql",
     "supabase/migrations/20261224000000_product_images_storage.sql",
@@ -44,6 +44,10 @@ test("production SQL migrations, Vercel config, and env template exist", () => {
     ".env.example",
     ".gitignore",
     "DEPLOYMENT.md",
+    "README.md",
+    "LICENSE",
+    "SECURITY.md",
+    ".github/workflows/ci.yml",
   ];
   for (const rel of required) {
     assert.ok(fs.existsSync(path.join(root, rel)), `missing required file: ${rel}`);
@@ -61,6 +65,7 @@ test("production SQL migrations, Vercel config, and env template exist", () => {
 
   const gitignore = fs.readFileSync(path.join(root, ".gitignore"), "utf8");
   assert.match(gitignore, /\.env\.local/);
+  assert.match(gitignore, /\*\.tsbuildinfo/);
 });
 
 test("no hardcoded live secret keys exist anywhere in src/", () => {

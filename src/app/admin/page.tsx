@@ -32,27 +32,27 @@ const ARCH_MODULES = [
   {
     layer: "Storefront",
     files: "page.tsx · HeroDeck.tsx · MarqueeStrip.tsx · CatalogListing.tsx · ProductView.tsx",
-    note: "Public editorial showcase, ink-pour category bands, live swatch cards, size recommender, monogramming, and full-window photo viewer.",
+    note: "Editorial shirt storefront with unobstructed poster mastheads, ink-pour category bands, live swatches, fit recommender, monogramming, and full-window photo viewer.",
   },
   {
     layer: "Identity",
-    files: "StoreContext (principal) · /login",
-    note: "Demo Principal identity boundary. Swap straight to Better Auth + verified email flow for production.",
+    files: "/api/auth/[...all] · /login · /email-verification · /forgot-password · /reset-password",
+    note: "Better Auth backed by Supabase PostgreSQL (app_private) with email verification, password reset, rate limiting, and optional Google OAuth.",
   },
   {
     layer: "Shopping",
-    files: "BagDrawer.tsx · /wishlist · /cart · /api/products",
-    note: "Cart, promo codes (SELAVA10 / ATELIER15 / FREESHIP), wishlist & recently viewed scoped cleanly behind typed repositories.",
+    files: "BagDrawer.tsx · /wishlist · /cart · /api/products · /api/user/*",
+    note: "Public catalog served from Postgres (with seed fallback), promo codes, cuff monogramming, and Principal-scoped cart/wishlist APIs.",
   },
   {
     layer: "Catalog Operations",
-    files: "/admin (Create, Edit, Live StorefrontPreview, Stock Matrix)",
-    note: "Create, edit, archive & restore shirts live with durable catalog identity. Ready for Supabase Storage + Stripe Catalog Sync.",
+    files: "/admin · /api/admin/products · /api/admin/upload",
+    note: "Create, edit, archive & restore shirts with live StorefrontPreview, size stock matrix, and service-role uploads to Supabase Storage (product-images).",
   },
   {
     layer: "Payments & Fulfillment",
-    files: "POST /api/checkout · /result (PDF Invoice) · /orders",
-    note: "Server-priced checkout validation via Zod recalculating totals & discounts on the server, creating immutable order snapshots.",
+    files: "/api/razorpay/* · /api/stripe/* · /api/cron/fulfillment · /result · /orders",
+    note: "Server-priced Razorpay (India: UPI/Cards/NetBanking) & optional Stripe Checkout, HMAC-verified webhooks, idempotent fulfillment, daily cron sweep, and Resend emails.",
   },
 ];
 

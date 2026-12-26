@@ -1,191 +1,79 @@
-# SELAVA — Complete Step-by-Step Deployment Guide (Windows PowerShell)
+# SELAVA — Complete Deployment Guide (Vercel + Supabase + Better Auth + Resend + Razorpay)
 
-Your app is **100% built and verified** across all 30 routes (storefront, portfolio, auth pages, admin console, live Postgres/Storage/Stripe/Resend/Cron APIs). Follow these steps in order to take it from local demo mode to **live production HTTPS on Vercel**.
+**Live Deployment:** https://selava-eosin.vercel.app  
+**Repository:** https://github.com/Akhilkumawat005/Selava
+
+All backend layers are already wired. Unconfigured payment gateways fail closed cleanly (`503`) so the storefront can deploy live before payment KYC is completed.
 
 ---
 
-## Step 0 — Pre-Flight Verification (Local)
-
-Open **Windows PowerShell** inside your project folder:
+## 1. Local Pre-Flight
 
 ```powershell
-cd "C:\Users\AKHILESH KUMAWAT\.gemini\antigravity\scratch\selava"
+npm ci
 npm test
 npm run typecheck
 npm run check:env
 npm run build
 ```
 
-Expected:
-- `npm test` → `pass 4, fail 0`
-- `npm run typecheck` → exits cleanly with `0` errors
-- `npm run build` → `30/30` routes compiled
+## 2. Supabase (`app_private` DB + `product-images` Storage)
 
----
+1. Create a project at [supabase.com](https://supabase.com) (recommended: **Mumbai `ap-south-1`**).
+2. Save `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` from **Project Settings → API**.
+3. Save `DATABASE_URL` (Transaction Pooler, port `6543`) and `MIGRATION_DATABASE_URL` (Direct/Session Pooler, port `5432`) from **Connect**.
+4. Copy `.env.example` → `.env.local`, paste the values, and run:
+   ```powershell
+   npm run db:migrate
+   npm run db:seed
+   ```
+5. Run `supabase/migrations/20261224000000_product_images_storage.sql` inside the **Supabase SQL Editor** to create the public read-only `product-images` bucket.
+6. Confirm `app_private` is **not** listed under **Project Settings → Data API → Exposed schemas**.
 
-## Step 1 — Push Project to GitHub
-
-1. Create a new empty repository on [github.com/new](https://github.com/new) named `selava` (**do not** add a README or `.gitignore` on GitHub—they already exist here).
-2. In PowerShell inside the project folder:
-
-```powershell
-git init
-git add .
-git commit -m "feat: SELAVA storefront and production backend"
-git branch -M main
-git remote add origin https://github.com/<YOUR_GITHUB_USERNAME>/selava.git
-git push -u origin main
-```
-
-> Double-check `.gitignore` keeps `.env.local` out of Git so secrets are never pushed!
-
----
-
-## Step 2 — Create Supabase Project (PostgreSQL `app_private` + `product-images` Storage)
-
-1. Sign in at [supabase.com](https://supabase.com) and click **New Project** (choose a region close to your customers, e.g., **Mumbai `ap-south-1`** for India). Save the **Database Password**.
-2. Go to **Project Settings → API** and copy:
-   - **Project URL** → `NEXT_PUBLIC_SUPABASE_URL`
-   - **anon public key** → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - **service_role secret key** → `SUPABASE_SERVICE_ROLE_KEY` *(never prefix with `NEXT_PUBLIC_`)*
-3. Click **Connect** (top bar of Supabase Dashboard) and copy **both** PostgreSQL URLs (replacing `[YOUR-PASSWORD]` with your DB password):
-   - **Transaction Pooler (port `6543`)** → `DATABASE_URL`
-   - **Direct Connection (port `5432`)** → `MIGRATION_DATABASE_URL`
-4. Create `.env.local` by copying `.env.example`:
-
-```powershell
-Copy-Item .env.example .env.local
-```
-
-5. Paste those values into `.env.local`, then create the `app_private` tables and seed the 8 signature shirts:
-
-```powershell
-npm run db:migrate
-npm run db:seed
-```
-
-6. Open **Supabase Dashboard → SQL Editor → New Query**, paste the entire contents of `supabase/migrations/20261224000000_product_images_storage.sql`, and click **Run**.
-   - This creates the public read-only **`product-images`** bucket (5 MiB limit, JPEG/PNG/WebP; only server service-role uploads allowed).
-7. Go to **Supabase Dashboard → Project Settings → Data API (Exposed schemas)** and ensure **`app_private` is NOT listed** (leave exposed schemas empty or `public` only).
-
----
-
-## Step 3 — Generate Security Secrets & Configure Better Auth
-
-In PowerShell, generate two independent random secrets:
+## 3. Security Secrets & Better Auth
 
 ```powershell
 node -e "console.log('BETTER_AUTH_SECRET=' + require('crypto').randomBytes(32).toString('base64'))"
 node -e "console.log('CRON_SECRET=' + require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-Paste both into `.env.local`. Set:
-- `NEXT_PUBLIC_APP_URL=http://localhost:3000`
-- `BETTER_AUTH_URL=http://localhost:3000`
+Keep `NEXT_PUBLIC_APP_URL` and `BETTER_AUTH_URL` **identical** on every environment (no trailing slash).  
+On Vercel: set `NEXT_PUBLIC_APP_URL` as **Config**; keep secrets as **Sensitive/Secret**.
 
-*(Keep `NEXT_PUBLIC_APP_URL` and `BETTER_AUTH_URL` identical on every environment!)*
+## 4. Resend Transactional Email
 
-### Optional: Google OAuth
-1. Go to [Google Cloud Console → Credentials → Create OAuth Client ID (Web)](https://console.cloud.google.com/apis/credentials).
-2. Add Authorized Redirect URIs:
-   - `http://localhost:3000/api/auth/callback/google`
-   - `https://<YOUR-VERCEL-DOMAIN>/api/auth/callback/google`
-3. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_AUTH_ENABLED=true`, and `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true`.
+1. Create an API key at [resend.com](https://resend.com) → `RESEND_API_KEY`.
+2. For initial testing (no domain needed):
+   - `EMAIL_FROM="SELAVA <onboarding@resend.dev>"`
+   - `EMAIL_CONTACT_TO="your-resend-signup-email@gmail.com"`
+3. Once you verify your own domain in Resend, update `EMAIL_FROM` to `"SELAVA <atelier@yourdomain.com>"`.
 
----
+## 5. Vercel Deployment
 
-## Step 4 — Configure Resend (Verification, Reset & Order Emails)
+1. Import `Akhilkumawat005/Selava` at [vercel.com/new](https://vercel.com/new).
+2. Add your environment variables from `.env.local` (skip `RAZORPAY_*`, `STRIPE_*`, and `GOOGLE_*` if not using them yet).
+3. Deploy. Match both `NEXT_PUBLIC_APP_URL` and `BETTER_AUTH_URL` to your exact Vercel URL (`https://selava-eosin.vercel.app`) and **Redeploy**.
+4. `vercel.json` schedules `/api/cron/fulfillment` once daily (`0 0 * * *`), compatible with the free **Vercel Hobby** plan.
 
-1. Sign up at [resend.com](https://resend.com).
-2. Go to **Domains → Add Domain** and verify your sending domain via DNS (`TXT` + `MX` records). *(For quick testing you can use Resend's sandbox sender only to your own verified email.)*
-3. Go to **API Keys → Create API Key** → copy to `RESEND_API_KEY`.
-4. Set:
-   - `EMAIL_FROM="SELAVA <atelier@yourdomain.com>"`
-   - `EMAIL_CONTACT_TO="your-inbox@yourdomain.com"`
+## 6. Promote Your Admin Account
 
----
+1. Register at `/login` and click the confirmation email link.
+2. Copy your user `id` from **Supabase → Table Editor → `app_private` → `user`**.
+3. Run:
+   ```powershell
+   $env:ADMIN_USER_ID="<YOUR_USER_ID>"
+   npm run auth:bootstrap-admin
+   ```
 
-## Step 5 — Configure Stripe Checkout & Webhooks (Test Mode First!)
+## 7. Enabling Live Payments Later (India: Razorpay)
 
-1. Sign up at [stripe.com](https://stripe.com) and toggle **Test mode ON**.
-2. Go to **Developers → API Keys** and copy:
-   - **Publishable key (`pk_test_...`)** → `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`
-   - **Secret key (`sk_test_...`)** → `STRIPE_SECRET_KEY`
-3. For **local webhook testing**, install Stripe CLI and run:
+1. Sign up at [razorpay.com](https://razorpay.com) and complete KYC (or Test Mode after PAN onboarding).
+2. Generate API keys and add in **Vercel → Settings → Environment Variables**:
+   - `NEXT_PUBLIC_RAZORPAY_KEY_ID` (`rzp_test_...` / `rzp_live_...`)
+   - `RAZORPAY_KEY_ID`
+   - `RAZORPAY_KEY_SECRET`
+   - `RAZORPAY_WEBHOOK_SECRET`
+3. Create a Razorpay Webhook pointing to `https://selava-eosin.vercel.app/api/razorpay/webhooks` for `payment.captured` and `order.paid`, matching `RAZORPAY_WEBHOOK_SECRET`.
+4. **Redeploy** on Vercel. `/cart` automatically upgrades to **`Pay with Razorpay (UPI / Card)`**.
 
-```powershell
-stripe login
-stripe listen --forward-to http://127.0.0.1:3000/api/stripe/webhooks
-```
-
-Copy the `whsec_...` signing secret it prints into `STRIPE_WEBHOOK_SECRET`.
-
-4. Check readiness before running locally:
-
-```powershell
-npm run check:env
-npm run dev
-```
-
-*(You'll configure the **production** Stripe webhook endpoint right after Vercel gives you your live `https://` URL in Step 6!)*
-
----
-
-## Step 6 — Deploy to Vercel
-
-1. Sign in at [vercel.com/new](https://vercel.com/new) and **Import** your `selava` GitHub repository.
-2. Keep defaults:
-   - Framework Preset: **Next.js**
-   - Build Command: `npm run build`
-   - Output Directory: `.next`
-3. Open **Environment Variables** and add every variable from `.env.local` for **Production** (and Preview if desired), **updating the origin URLs to your Vercel domain**:
-   - `NEXT_PUBLIC_APP_URL=https://<your-project>.vercel.app`
-   - `BETTER_AUTH_URL=https://<your-project>.vercel.app`
-4. Click **Deploy**. Vercel also automatically picks up `vercel.json` to schedule `/api/cron/fulfillment` every **5 minutes** using your `CRON_SECRET`.
-
----
-
-## Step 7 — Connect Production Stripe Webhook & Promote Your Admin
-
-1. Once deployed, copy your live URL (e.g. `https://selava-store.vercel.app`).
-2. In **Stripe Dashboard → Developers → Webhooks → Add endpoint**:
-   - **Endpoint URL:** `https://<your-project>.vercel.app/api/stripe/webhooks`
-   - **Events to listen to:**
-     - `checkout.session.completed`
-     - `checkout.session.async_payment_succeeded`
-   - Click **Add endpoint**, reveal its **Signing secret (`whsec_...`)**, paste it into **Vercel → Settings → Environment Variables → `STRIPE_WEBHOOK_SECRET`**, and click **Redeploy** in Vercel.
-3. Visit `https://<your-project>.vercel.app/login`, **register** your own admin email account, click the verification link in your inbox (lands on `/email-verification`), then copy your user `id` from **Supabase → Table Editor → `app_private.user`**.
-4. In PowerShell, promote yourself to admin:
-
-```powershell
-$env:ADMIN_USER_ID="<YOUR_USER_ID>"
-$env:MIGRATION_DATABASE_URL="<YOUR_DIRECT_SUPABASE_URL>"
-npm run auth:bootstrap-admin
-```
-
----
-
-## Step 8 — Final Live Verification Checklist
-
-1. Open `https://<your-project>.vercel.app/api/health` — verify **every flag** (`database`, `auth`, `storage`, `stripeCheckout`, `stripeWebhooks`, `resendEmail`) reads `true` and `mode` reads `"live-production"`.
-2. Open `https://<your-project>.vercel.app/admin` → **API & Architecture** → click **Check backend readiness** — verify all pills show **LIVE**.
-3. Open `https://<your-project>.vercel.app/api/products` — verify `"source": "postgres"` and `"count": 8`.
-4. Test uploading a shirt photo inside `/admin` → confirms it writes to Supabase Storage `product-images` and previews live.
-5. Complete a **Stripe Test card** purchase (`4242 4242 4242 4242`, any future date, any CVC):
-   - `/cart` redirects to hosted Stripe Checkout
-   - After payment, redirects to `/result?session_id=cs_test_...` which polls `/api/stripe/session` until webhook fulfills the order
-   - Verify row created in `app_private.orders`, receipt email arrives via Resend, and `/orders` displays it!
-6. When ready for **real money**, swap `pk_test_...`, `sk_test_...`, and test `whsec_...` with **Live Mode** keys in Vercel and redeploy.
-
----
-
-## Quick Troubleshooting
-
-| Symptom | Fix |
-|---|---|
-| `503 stripe_not_configured` | Set `STRIPE_SECRET_KEY` in Vercel & redeploy |
-| `Invalid webhook signature` (`400`) | Make sure `STRIPE_WEBHOOK_SECRET` matches the exact endpoint URL & mode (Test vs Live) |
-| `auth_not_configured` (`503`) | Check `DATABASE_URL`, `BETTER_AUTH_SECRET`, and exact `BETTER_AUTH_URL` match |
-| Supabase upload error | Confirm you ran `supabase/migrations/20261224000000_product_images_storage.sql` and set `SUPABASE_SERVICE_ROLE_KEY` |
-| `401 Unauthorized` on `/api/cron/fulfillment` | Ensure `CRON_SECRET` is set in Vercel Production env vars (Vercel sends `Authorization: Bearer <CRON_SECRET>`) |
-| DB prepared statement error | Confirm `DATABASE_URL` uses Transaction Pooler (`port 6543`); `prepare: false` is already set in `src/lib/db/index.ts` |
+*(For non-India accounts, set `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_SECRET_KEY`, and `STRIPE_WEBHOOK_SECRET` and point Stripe webhooks to `/api/stripe/webhooks`.)*
