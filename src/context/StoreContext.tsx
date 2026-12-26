@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from "react";
 import { SEED_PRODUCTS } from "@/lib/repositories/seed-catalog";
+import { authClient } from "@/lib/auth/client";
 import type {
   CartItem,
   CurrencyCode,
@@ -183,6 +184,33 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [subscribers, setSubscribers] = useState<string[]>([]);
   const [bagOpen, setBagOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+
+  // Sync live Better Auth session from Postgres directly into `principal`
+  const { data: authSession } = authClient.useSession();
+
+  useEffect(() => {
+    if (authSession?.user) {
+      const u = authSession.user as {
+        id: string;
+        email: string;
+        name: string;
+        role?: string;
+        emailVerified?: boolean;
+        createdAt?: string | Date;
+      };
+      setPrincipal({
+        id: u.id,
+        email: u.email,
+        name: u.name,
+        role: u.role === "admin" ? "admin" : "customer",
+        verified: Boolean(u.emailVerified),
+        createdAt:
+          u.createdAt instanceof Date
+            ? u.createdAt.toISOString()
+            : String(u.createdAt ?? new Date().toISOString()),
+      });
+    }
+  }, [authSession]);
 
   useEffect(() => {
     const savedTheme = readJson<"light" | "dark">(STORAGE_KEYS.theme, "light");
@@ -400,7 +428,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return SEED_ADMIN_PRINCIPAL;
   }, []);
 
-  const signOut = useCallback(() => setPrincipal(null), []);
+  const signOut = useCallback(() => {
+    setPrincipal(null);
+    authClient.signOut().catch(() => {});
+  }, []);
 
   const updateProfileName = useCallback((name: string) => {
     const trimmed = name.trim();

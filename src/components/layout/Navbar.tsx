@@ -139,7 +139,7 @@ export function Navbar() {
           <Link
             href={principal ? "/orders" : "/login"}
             aria-label={principal ? `Account: ${principal.name}` : "Sign in"}
-            title={principal ? `${principal.name} · Orders` : "Sign in"}
+            title={principal ? `${principal.name} · Account` : "Sign in"}
             className={cn(
               "inline-flex h-10 w-10 items-center justify-center rounded-pill text-fg hover:bg-card transition-colors",
               (pathname.startsWith("/orders") ||
@@ -310,7 +310,7 @@ export function Navbar() {
                   href={principal ? "/orders" : "/login"}
                   className="flex items-center justify-between rounded-[20px] border border-line-soft p-4 text-sm font-medium text-fg"
                 >
-                  <span>{principal ? "Orders" : "Sign in"}</span>
+                  <span>{principal ? "Account" : "Sign in"}</span>
                   <ArrowUpRight className="h-4 w-4 text-muted" />
                 </Link>
                 <Link

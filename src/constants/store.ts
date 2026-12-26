@@ -12,8 +12,8 @@ export const BRAND = {
   subline: "Independent shirt house & design portfolio — small-batch woven garments.",
   email: "atelier@selava-example.com",
   instagram: "@selava.shirting",
-  location: "Jaipur · Studio 04 (Placeholder)",
-  hours: "Mon–Fri, 10:00–18:00 IST (Placeholder)",
+  location: "Jaipur, India",
+  hours: "Mon–Fri, 10:00–18:00 IST",
 };
 
 export const SIZES: SizeCode[] = ["XS", "S", "M", "L", "XL", "XXL"];
@@ -186,11 +186,11 @@ export const HELP_TOPICS: Record<
     title: "Shipping & Delivery",
     word: "SHIPPING",
     summary:
-      "Shipping windows and carrier fees below are visible placeholders ready for your real fulfillment provider.",
+      "Complimentary express shipping is unlocked automatically on qualifying orders across India and worldwide.",
     sections: [
       {
-        heading: "Dispatch Window (Placeholder)",
-        body: "In-stock shirts dispatch within 1–2 business days from our studio. Complimentary express shipping activates automatically on orders above $150 (or ₹12,000), or with code FREESHIP.",
+        heading: "Dispatch Window",
+        body: "In-stock shirts dispatch within 1–2 business days from our Jaipur atelier. Complimentary express shipping activates automatically on orders above ₹12,000 ($150) or with code FREESHIP.",
       },
       {
         heading: "Monogrammed Garments",
@@ -207,10 +207,10 @@ export const HELP_TOPICS: Record<
     title: "Returns & Exchanges",
     word: "RETURNS",
     summary:
-      "Draft return and exchange terms — replace with your official store policy before accepting live payments.",
+      "Simple size exchanges and hassle-free returns on unworn garments in original packaging.",
     sections: [
       {
-        heading: "30-Day Window (Placeholder)",
+        heading: "30-Day Window",
         body: "Unworn shirts with original woven neck tags attached may be exchanged for another size or returned within 30 days of delivery. Custom monogrammed orders are final sale unless defective.",
       },
       {
@@ -241,15 +241,15 @@ export const HELP_TOPICS: Record<
     title: "Contact Atelier",
     word: "CONTACT",
     summary:
-      "Wholesale inquiries, private appointments, custom monogramming, or portfolio commissions.",
+      "Wholesale inquiries, private appointments, custom monogramming, or bespoke commissions.",
     sections: [
       {
-        heading: "Direct Studio Line (Placeholder)",
+        heading: "Direct Studio Line",
         body: "Email: atelier@selava-example.com · Press & Collaborations: press@selava-example.com · Hours: Mon–Fri, 10:00–18:00 IST.",
       },
       {
-        heading: "About This Demo",
-        body: "SELAVA pairs real Next.js server API routes (/api/products, /api/checkout, /api/health) with client-persisted demo state so checkout, monogramming, promo codes, order history, and the Admin Studio all work out of the box.",
+        heading: "Private Fittings",
+        body: "Visit our Jaipur studio by appointment to explore seasonal poplin, linen, and heavyweight twill cloth swatches firsthand.",
       },
     ],
   },

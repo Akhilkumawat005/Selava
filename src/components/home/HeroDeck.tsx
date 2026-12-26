@@ -175,7 +175,7 @@ export function HeroDeck({ pieces }: HeroDeckProps) {
             </p>
 
             {/* Quick specs row */}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted border-y border-line-soft py-3">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted py-1">
               <span>
                 Cloth: <strong className="text-fg font-medium">{activePiece.fabric}</strong>
               </span>
@@ -274,7 +274,7 @@ export function HeroDeck({ pieces }: HeroDeckProps) {
           </div>
 
           {/* Bottom Deck Controls: Prev / Progress Ring / Next / Dot Indicators */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-line-soft">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
             <div className="flex items-center gap-1.5" role="tablist" aria-label="Choose featured shirt">
               {pieces.map((p, i) => {
                 const isCurrent = i === safeIdx;

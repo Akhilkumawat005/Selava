@@ -123,12 +123,11 @@ export default function HomePage() {
           <div className="p-8 lg:p-10 flex flex-col gap-4">
             <Sparkles className="h-6 w-6 text-fg" strokeWidth={1.6} />
             <h3 className="font-display-title text-[28px] text-fg">
-              SERVER-PRICED STOREFRONT
+              ATELIER MONOGRAMMING
             </h3>
             <p className="text-sm text-muted leading-relaxed">
-              Test cuff monogramming, promo code <strong className="text-fg">SELAVA10</strong>,
-              real <code className="text-fg">/api/checkout</code> pricing, printable PDF invoices,
-              and the full 3-tab Admin Operations Studio.
+              Personalize your left cuff with up to three tonal embroidered initials.
+              Every shirt arrives pressed inside an unbleached cotton archival dust bag.
             </p>
           </div>
         </div>

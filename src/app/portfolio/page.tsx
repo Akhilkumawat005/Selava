@@ -312,28 +312,26 @@ export default function PortfolioPage() {
         </div>
       </section>
 
-      {/* Architecture CTA */}
+      {/* Private Appointments CTA */}
       <section className="rounded-section border border-line-soft p-8 lg:p-12 bg-panel flex flex-col lg:flex-row lg:items-center justify-between gap-8">
         <div className="max-w-[58ch]">
           <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted mb-2">
-            Storefront Engineering
+            Bespoke &amp; Wholesale
           </p>
           <h2 className="font-display-title text-[36px] sm:text-[44px] text-fg">
-            BUILT FOR SCALE, READY TO DEPLOY
+            PRIVATE APPOINTMENTS &amp; COMMISSIONS
           </h2>
           <p className="mt-3 text-sm text-muted leading-relaxed">
-            Includes real Next.js API route handlers (<code className="text-fg">/api/products</code>,{" "}
-            <code className="text-fg">/api/checkout</code>, <code className="text-fg">/api/health</code>),
-            SEO <code className="text-fg">robots.txt</code> + <code className="text-fg">sitemap.xml</code>,
-            server-priced checkout snapshots, and a full 3-tab Admin Operations Console.
+            Interested in custom sizing, seasonal cloth swatches, wedding shirting, or
+            wholesale partnerships? Reach out to our Jaipur atelier directly.
           </p>
         </div>
         <div className="flex flex-wrap gap-3 shrink-0">
-          <Link href="/admin" className={buttonClasses({ variant: "primary" })}>
-            Open Admin Studio <ArrowUpRight className="h-4 w-4" />
+          <Link href="/help/contact" className={buttonClasses({ variant: "primary" })}>
+            Contact Atelier <ArrowUpRight className="h-4 w-4" />
           </Link>
           <Link href="/new-in" className={buttonClasses({ variant: "secondary" })}>
-            Browse Catalog
+            Browse Collection
           </Link>
         </div>
       </section>

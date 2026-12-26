@@ -30,7 +30,7 @@ export function Footer() {
     >
       <div className="px-4 lg:px-8 pt-14 pb-8">
         {/* Atelier Dispatch Newsletter Row */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-14 mb-14 border-b border-line-soft">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-14">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted mb-2">
               Atelier Dispatch
@@ -64,7 +64,7 @@ export function Footer() {
           </form>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-10 pb-16 border-b border-line-soft">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-10 pb-12">
           <div className="col-span-2 md:col-span-1 flex flex-col gap-3">
             <span className="font-wordmark text-[26px]">{BRAND.wordmark}</span>
             <p className="text-sm text-muted max-w-[30ch] leading-relaxed">
@@ -155,7 +155,7 @@ export function Footer() {
                   href={principal ? "/orders" : "/login"}
                   className="hover:underline underline-offset-4"
                 >
-                  {principal ? "Order History" : "Sign in"}
+                  {principal ? "My Account" : "Sign in"}
                 </Link>
               </li>
               <li>
@@ -170,7 +170,7 @@ export function Footer() {
               </li>
               <li>
                 <Link href="/admin" className="hover:underline underline-offset-4">
-                  Admin Operations Studio
+                  Studio
                 </Link>
               </li>
               <li className="pt-2 text-xs text-muted">{BRAND.email}</li>
@@ -189,8 +189,8 @@ export function Footer() {
         </div>
 
         <div className="mt-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-muted">
-          <p>© {new Date().getFullYear()} {BRAND.name} Shirt House. Demo storefront &amp; portfolio.</p>
-          <p>Next.js App Router · Server-Priced API · {BRAND.instagram}</p>
+          <p>© {new Date().getFullYear()} {BRAND.name} Shirt House. All rights reserved.</p>
+          <p>Architectural Shirting · {BRAND.instagram}</p>
         </div>
       </div>
     </footer>

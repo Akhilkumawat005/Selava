@@ -267,7 +267,7 @@ export default function CartPage() {
         router.push(`/result?session_id=${encodeURIComponent(order.sessionId)}`);
       } else {
         setSubmitting(false);
-        toast.error("Could not create order snapshot.");
+        toast.error("Could not place your order. Please try again.");
       }
     } catch {
       // Offline / unexpected network fallback preserves clean local demo UX
@@ -298,7 +298,7 @@ export default function CartPage() {
           </div>
           <p className="font-display-title text-[34px] text-fg">YOUR BAG IS EMPTY</p>
           <p className="mt-2 text-sm text-muted max-w-[34ch]">
-            Add a shirt from the collection to preview server-priced checkout, promo codes, and order tracking.
+            Explore crisp poplin, washed Belgian linen, and structured overshirts to fill your bag.
           </p>
           <Link
             href="/new-in"
@@ -445,7 +445,7 @@ export default function CartPage() {
           <div className="flex items-center justify-between">
             <h2 className="font-display-title text-[30px] text-fg">CHECKOUT</h2>
             <span className="inline-flex items-center gap-1 rounded-pill border border-line-soft px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
-              <Lock className="h-3 w-3" /> Server-Priced
+              <Lock className="h-3 w-3" /> Encrypted
             </span>
           </div>
 
@@ -453,10 +453,10 @@ export default function CartPage() {
             <ShieldCheck className="h-4 w-4 shrink-0 text-fg mt-0.5" />
             <span>
               {razorpayLive
-                ? "Prices & promo codes are verified server-side and charged securely in INR via Razorpay (UPI, GPay, PhonePe, Cards, NetBanking)."
+                ? "Encrypted checkout in INR via Razorpay (UPI, GPay, PhonePe, Cards, NetBanking)."
                 : stripeLive
-                ? "Prices & promo codes are verified server-side before redirecting to Stripe Checkout."
-                : "Prices & promo codes are verified on /api/checkout before generating your order snapshot. No real card is charged."}
+                ? "Encrypted card checkout powered by Stripe."
+                : "Free express shipping on orders over ₹12,000 ($150). Returns accepted within 30 days."}
             </span>
           </p>
 
@@ -593,12 +593,12 @@ export default function CartPage() {
                   ? "Opening Razorpay Checkout…"
                   : stripeLive
                   ? "Redirecting to Stripe Checkout…"
-                  : "Verifying on /api/checkout…"
+                  : "Placing order…"
                 : razorpayLive
                 ? `Pay with Razorpay — ${formatMoney(cartTotalUsd, cartTotalInr, "INR")}`
                 : stripeLive
                 ? `Pay with Stripe — ${formatMoney(cartTotalUsd, cartTotalInr, currency)}`
-                : `Place demo order — ${formatMoney(cartTotalUsd, cartTotalInr, currency)}`}
+                : `Complete order — ${formatMoney(cartTotalUsd, cartTotalInr, currency)}`}
             </Button>
           </form>
         </div>

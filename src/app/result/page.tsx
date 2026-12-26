@@ -131,7 +131,7 @@ function ResultContent() {
           CONFIRMING
         </h1>
         <p className="mt-3 text-sm text-muted">
-          Verifying your Stripe payment webhook and creating your immutable order snapshot…
+          Confirming your payment and preparing your receipt…
         </p>
       </div>
     );
@@ -175,7 +175,7 @@ function ResultContent() {
 
         {order.serverVerified && (
           <span className="inline-flex items-center gap-1.5 rounded-pill border border-line-soft px-3 py-1 text-[11px] font-semibold text-fg">
-            <ShieldCheck className="h-3.5 w-3.5" /> Server-priced receipt
+            <ShieldCheck className="h-3.5 w-3.5" /> Verified receipt
           </span>
         )}
       </div>
@@ -188,8 +188,8 @@ function ResultContent() {
       </h1>
 
       <p className="mt-4 text-[15px] text-muted max-w-[56ch] leading-relaxed">
-        Your checkout session was verified and converted into an immutable order snapshot
-        on {formatOrderDate(order.createdAt)}. Receipt addressed to{" "}
+        Thank you for shopping with SELAVA. Your order was confirmed on{" "}
+        {formatOrderDate(order.createdAt)} and saved to your account. Receipt sent to{" "}
         <span className="text-fg font-medium">{order.shippingAddress.email}</span>.
       </p>
 
