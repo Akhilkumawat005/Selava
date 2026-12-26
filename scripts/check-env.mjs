@@ -23,9 +23,9 @@ const groups = [
     vars: ["BETTER_AUTH_SECRET"],
   },
   {
-    name: "Stripe Checkout & Webhooks",
+    name: "Razorpay (India: UPI / Cards / NetBanking)",
     required: true,
-    vars: ["NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"],
+    vars: ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET"],
   },
   {
     name: "Resend Transactional Email",
@@ -38,13 +38,17 @@ const groups = [
     vars: ["CRON_SECRET"],
   },
   {
+    name: "Stripe (Optional — Global)",
+    required: false,
+    vars: ["NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"],
+  },
+  {
     name: "Google OAuth (Optional)",
     required: false,
     vars: ["GOOGLE_AUTH_ENABLED", "NEXT_PUBLIC_GOOGLE_AUTH_ENABLED", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
   },
 ];
 
-// Load .env.local if present so local checks work effortlessly
 const envLocalPath = path.join(process.cwd(), ".env.local");
 if (fs.existsSync(envLocalPath)) {
   const lines = fs.readFileSync(envLocalPath, "utf8").split(/\r?\n/);
@@ -60,7 +64,7 @@ if (fs.existsSync(envLocalPath)) {
 }
 
 let missingRequired = 0;
-console.log("\nSELAVA Production Environment Readiness Check\n" + "=".repeat(48));
+console.log("\nSELAVA Production Environment Readiness Check (India / Razorpay)\n" + "=".repeat(62));
 
 for (const g of groups) {
   const missing = g.vars.filter((v) => !process.env[v]?.trim());
@@ -84,7 +88,7 @@ if (appUrl && authUrl && appUrl !== authUrl) {
 
 if (missingRequired > 0) {
   console.log(`\nStatus: ${missingRequired} required production env var(s) not set yet.`);
-  console.log("Safe locally in Hybrid Local Demo mode; set them before live launch (see DEPLOYMENT.md).\n");
+  console.log("Safe locally in Hybrid Local Demo mode; set them before live launch.\n");
 } else {
   console.log("\nStatus: ALL required production env vars are configured!\n");
 }

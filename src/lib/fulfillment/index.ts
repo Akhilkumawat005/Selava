@@ -23,6 +23,7 @@ export async function fulfillCheckoutSession(params: {
   stripeSessionId: string;
   eventId: string;
   amountTotal?: number | null;
+  paymentMethod?: string;
 }): Promise<{ ok: boolean; orderId?: string; skipped?: boolean; error?: string }> {
   const db = getDb();
   if (!db) return { ok: false, error: "database_not_configured" };
@@ -108,7 +109,7 @@ export async function fulfillCheckoutSession(params: {
       items: intent.snapshotItems,
       shippingAddress: intent.shippingAddress,
       giftNote: intent.giftNote,
-      paymentMethod: "Stripe Checkout",
+      paymentMethod: params.paymentMethod ?? "Stripe Checkout",
     })
     .onConflictDoNothing({ target: schema.orders.stripeSessionId });
 

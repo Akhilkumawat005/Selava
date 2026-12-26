@@ -816,10 +816,10 @@ export default function AdminPage() {
               {[
                 { key: "database", label: "Supabase PostgreSQL", sub: "app_private Drizzle schema" },
                 { key: "auth", label: "Better Auth", sub: "/api/auth/[...all] email verification" },
-                { key: "googleOAuth", label: "Google OAuth", sub: "Optional social sign-in" },
                 { key: "storage", label: "Supabase Storage", sub: "product-images public bucket" },
-                { key: "stripeWebhooks", label: "Stripe Checkout & Webhooks", sub: "/api/stripe/checkout + webhooks" },
+                { key: "razorpayWebhooks", label: "Razorpay (India · UPI/Card)", sub: "/api/razorpay/order + verify + webhooks" },
                 { key: "resendEmail", label: "Resend Email", sub: "Idempotent order confirmations" },
+                { key: "stripeWebhooks", label: "Stripe (Optional · Global)", sub: "/api/stripe/checkout + webhooks" },
               ].map((svc) => {
                 const live = apiProbe?.capabilities?.[svc.key] === true;
                 return (

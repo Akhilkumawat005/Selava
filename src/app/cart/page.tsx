@@ -77,13 +77,31 @@ export default function CartPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [stripeLive, setStripeLive] = useState(false);
+  const [razorpayLive, setRazorpayLive] = useState(false);
 
   React.useEffect(() => {
     fetch("/api/health")
       .then((r) => r.json())
-      .then((d) => setStripeLive(Boolean(d?.capabilities?.stripeCheckout)))
-      .catch(() => setStripeLive(false));
+      .then((d) => {
+        setRazorpayLive(Boolean(d?.capabilities?.razorpayCheckout));
+        setStripeLive(Boolean(d?.capabilities?.stripeCheckout));
+      })
+      .catch(() => {
+        setRazorpayLive(false);
+        setStripeLive(false);
+      });
   }, []);
+
+  const loadRazorpayScript = () =>
+    new Promise<boolean>((resolve) => {
+      if (typeof window === "undefined") return resolve(false);
+      if ((window as unknown as { Razorpay?: unknown }).Razorpay) return resolve(true);
+      const script = document.createElement("script");
+      script.src = "https://checkout.razorpay.com/v1/checkout.js";
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.body.appendChild(script);
+    });
 
   const handleField = (key: keyof typeof form, value: string) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -142,6 +160,68 @@ export default function CartPage() {
           };
         }),
       };
+
+      // Live Razorpay Checkout (India-first: UPI, GPay, PhonePe, RuPay, Cards, NetBanking)
+      if (razorpayLive) {
+        const sdkOk = await loadRazorpayScript();
+        if (!sdkOk) {
+          toast.error("Could not load Razorpay Checkout SDK. Check your connection.");
+          setSubmitting(false);
+          return;
+        }
+        const orderRes = await fetch("/api/razorpay/order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...payload, currency: "INR" }),
+        });
+        const orderData = await orderRes.json().catch(() => ({}));
+        if (!orderRes.ok || !orderData?.orderId) {
+          toast.error(orderData?.message ?? orderData?.error ?? "Could not create Razorpay order.");
+          setSubmitting(false);
+          return;
+        }
+
+        type RzpResponse = {
+          razorpay_order_id: string;
+          razorpay_payment_id: string;
+          razorpay_signature: string;
+        };
+        const RzpCtor = (
+          window as unknown as {
+            Razorpay: new (opts: Record<string, unknown>) => { open: () => void };
+          }
+        ).Razorpay;
+
+        const rzp = new RzpCtor({
+          key: orderData.keyId,
+          amount: orderData.amount,
+          currency: orderData.currency,
+          name: "SELAVA",
+          description: `Order · ${cartCount} shirt${cartCount === 1 ? "" : "s"}`,
+          order_id: orderData.orderId,
+          prefill: orderData.prefill,
+          theme: { color: "#111214" },
+          modal: {
+            ondismiss: () => setSubmitting(false),
+          },
+          handler: async (resp: RzpResponse) => {
+            const verifyRes = await fetch("/api/razorpay/verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(resp),
+            });
+            const verifyData = await verifyRes.json().catch(() => ({}));
+            if (verifyRes.ok && verifyData?.verified) {
+              router.push(`/result?session_id=${encodeURIComponent(verifyData.sessionId)}`);
+            } else {
+              toast.error(verifyData?.error ?? "Payment verification failed.");
+              setSubmitting(false);
+            }
+          },
+        });
+        rzp.open();
+        return;
+      }
 
       // Live Stripe Checkout Session when STRIPE_SECRET_KEY is configured
       if (stripeLive) {
@@ -372,8 +452,11 @@ export default function CartPage() {
           <p className="text-xs text-muted leading-relaxed flex items-start gap-2">
             <ShieldCheck className="h-4 w-4 shrink-0 text-fg mt-0.5" />
             <span>
-              Prices &amp; promo codes are verified on <code className="text-fg">/api/checkout</code>{" "}
-              before generating your order snapshot. No real card is charged.
+              {razorpayLive
+                ? "Prices & promo codes are verified server-side and charged securely in INR via Razorpay (UPI, GPay, PhonePe, Cards, NetBanking)."
+                : stripeLive
+                ? "Prices & promo codes are verified server-side before redirecting to Stripe Checkout."
+                : "Prices & promo codes are verified on /api/checkout before generating your order snapshot. No real card is charged."}
             </span>
           </p>
 
@@ -506,9 +589,13 @@ export default function CartPage() {
 
             <Button type="submit" size="lg" busy={submitting} className="w-full h-[60px]">
               {submitting
-                ? stripeLive
+                ? razorpayLive
+                  ? "Opening Razorpay Checkout…"
+                  : stripeLive
                   ? "Redirecting to Stripe Checkout…"
                   : "Verifying on /api/checkout…"
+                : razorpayLive
+                ? `Pay with Razorpay — ${formatMoney(cartTotalUsd, cartTotalInr, "INR")}`
                 : stripeLive
                 ? `Pay with Stripe — ${formatMoney(cartTotalUsd, cartTotalInr, currency)}`
                 : `Place demo order — ${formatMoney(cartTotalUsd, cartTotalInr, currency)}`}

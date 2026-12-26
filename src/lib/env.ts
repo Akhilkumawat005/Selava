@@ -28,6 +28,19 @@ export function isSupabaseStorageConfigured(): boolean {
   );
 }
 
+export function isRazorpayConfigured(): boolean {
+  return Boolean(
+    process.env.RAZORPAY_KEY_ID?.trim() &&
+      process.env.RAZORPAY_KEY_SECRET?.trim()
+  );
+}
+
+export function isRazorpayWebhookConfigured(): boolean {
+  return Boolean(
+    isRazorpayConfigured() && process.env.RAZORPAY_WEBHOOK_SECRET?.trim()
+  );
+}
+
 export function isStripeConfigured(): boolean {
   return Boolean(
     process.env.STRIPE_SECRET_KEY?.trim() &&
@@ -55,17 +68,22 @@ export function getAppOrigin(): string {
 }
 
 export function getBackendCapabilities() {
+  const hasLivePayment =
+    isRazorpayConfigured() || isStripeConfigured();
+
   return {
     database: isDatabaseConfigured(),
     auth: isAuthConfigured(),
     googleOAuth: isGoogleAuthConfigured(),
     storage: isSupabaseStorageConfigured(),
+    razorpayCheckout: isRazorpayConfigured(),
+    razorpayWebhooks: isRazorpayWebhookConfigured(),
     stripeCheckout: isStripeCheckoutConfigured(),
     stripeWebhooks: isStripeConfigured(),
     resendEmail: isResendConfigured(),
     appOrigin: getAppOrigin(),
     mode:
-      isDatabaseConfigured() && isStripeConfigured()
+      isDatabaseConfigured() && hasLivePayment
         ? "live-production"
         : "hybrid-local-demo",
   };

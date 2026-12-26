@@ -1,0 +1,25 @@
+import fs from "node:fs";
+import path from "node:path";
+
+/**
+ * Loads `.env.local` automatically when running CLI scripts (`db:migrate`,
+ * `db:seed`, `auth:bootstrap-admin`) without overwriting shell env vars.
+ */
+const envPath = path.join(process.cwd(), ".env.local");
+if (fs.existsSync(envPath)) {
+  const lines = fs.readFileSync(envPath, "utf8").split(/\r?\n/);
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eq = trimmed.indexOf("=");
+    if (eq === -1) continue;
+    const key = trimmed.slice(0, eq).trim();
+    const val = trimmed
+      .slice(eq + 1)
+      .trim()
+      .replace(/^["']|["']$/g, "");
+    if (!process.env[key]) {
+      process.env[key] = val;
+    }
+  }
+}
