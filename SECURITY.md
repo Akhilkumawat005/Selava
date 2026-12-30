@@ -10,7 +10,7 @@
 - **Cron Protection:** `/api/cron/fulfillment` requires `Authorization: Bearer <CRON_SECRET>` using timing-safe comparison; `x-vercel-cron` alone is rejected.
 - **Fail-Closed Admin Guards:** `/api/admin/products` and `/api/admin/upload` authenticate first and return `503 auth_not_configured` if auth secrets are absent (or `401` if unauthenticated/non-admin) before revealing storage/DB state.
 - **Output Encoding in Email:** `src/lib/email/html.ts` HTML-escapes all dynamic customer, order, and gift-note fields and restricts verification/reset links strictly to the canonical app origin.
-- **Bounded External Calls & Input Limits:** Razorpay order/payment calls enforce a 10-second `AbortSignal.timeout`; Zod schemas cap string/array sizes across checkout, verify, cart, wishlist, and admin routes (with `.trim()` on checkout, verify, and admin inputs).
+- **Bounded External Calls & Input Limits:** Razorpay order/payment calls enforce a 10-second `AbortSignal.timeout`; Zod schemas trim and cap string/array sizes across checkout, verify, cart, wishlist, and admin routes; `next.config.mjs` also sets `Strict-Transport-Security` and includes `https://api.razorpay.com` in `form-action`.
 - **Secrets Hygiene:** Never commit `.env.local` or paste live secrets into issues or pull requests.
 
 ## Dependency Advisories (Audited 2026-12-30)

@@ -43,22 +43,31 @@ export async function sendVerificationEmail(params: {
   const safeName = escapeHtml(params.name || "there");
   const safeUrl = safeHref(params.url, getAppOrigin());
 
-  const { error } = await client.emails.send({
-    from: getFrom(),
-    to: [params.to],
-    subject: "Confirm your SELAVA account",
-    html: `
-      <div style="font-family:system-ui,sans-serif;max-width:520px;margin:0 auto;padding:32px;color:#111214;background:#F6F7F8;border-radius:16px">
-        <h1 style="font-size:28px;margin:0 0 12px;letter-spacing:-0.02em">SELAVA</h1>
-        <p style="font-size:15px;line-height:1.5">Hi ${safeName}, confirm your email address to activate your SELAVA account.</p>
-        <p style="margin:24px 0">
-          <a href="${safeUrl}" style="display:inline-block;padding:12px 24px;border-radius:999px;background:#111214;color:#E4E7EA;text-decoration:none;font-weight:600">Confirm email</a>
-        </p>
-        <p style="font-size:12px;color:#555">This link expires in 1 hour. If you didn't request this, you can safely ignore this message.</p>
-      </div>
-    `,
-  });
-  return !error;
+  try {
+    const { error } = await client.emails.send({
+      from: getFrom(),
+      to: [params.to],
+      subject: "Confirm your SELAVA account",
+      html: `
+        <div style="font-family:system-ui,sans-serif;max-width:520px;margin:0 auto;padding:32px;color:#111214;background:#F6F7F8;border-radius:16px">
+          <h1 style="font-size:28px;margin:0 0 12px;letter-spacing:-0.02em">SELAVA</h1>
+          <p style="font-size:15px;line-height:1.5">Hi ${safeName}, confirm your email address to activate your SELAVA account.</p>
+          <p style="margin:24px 0">
+            <a href="${safeUrl}" style="display:inline-block;padding:12px 24px;border-radius:999px;background:#111214;color:#E4E7EA;text-decoration:none;font-weight:600">Confirm email</a>
+          </p>
+          <p style="font-size:12px;color:#555">This link expires in 1 hour. If you didn't request this, you can safely ignore this message.</p>
+        </div>
+      `,
+    });
+    if (error) {
+      console.error("[SELAVA VERIFY MAIL]", error.message);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.error("[SELAVA VERIFY MAIL]", err instanceof Error ? err.message : "unknown_error");
+    return false;
+  }
 }
 
 export async function sendPasswordResetEmail(params: {
@@ -75,21 +84,30 @@ export async function sendPasswordResetEmail(params: {
 
   const safeUrl = safeHref(params.url, getAppOrigin());
 
-  const { error } = await client.emails.send({
-    from: getFrom(),
-    to: [params.to],
-    subject: "Reset your SELAVA password",
-    html: `
-      <div style="font-family:system-ui,sans-serif;max-width:520px;margin:0 auto;padding:32px;color:#111214;background:#F6F7F8;border-radius:16px">
-        <h1 style="font-size:28px;margin:0 0 12px;letter-spacing:-0.02em">SELAVA</h1>
-        <p style="font-size:15px;line-height:1.5">Click below to choose a new password for your account.</p>
-        <p style="margin:24px 0">
-          <a href="${safeUrl}" style="display:inline-block;padding:12px 24px;border-radius:999px;background:#111214;color:#E4E7EA;text-decoration:none;font-weight:600">Reset password</a>
-        </p>
-      </div>
-    `,
-  });
-  return !error;
+  try {
+    const { error } = await client.emails.send({
+      from: getFrom(),
+      to: [params.to],
+      subject: "Reset your SELAVA password",
+      html: `
+        <div style="font-family:system-ui,sans-serif;max-width:520px;margin:0 auto;padding:32px;color:#111214;background:#F6F7F8;border-radius:16px">
+          <h1 style="font-size:28px;margin:0 0 12px;letter-spacing:-0.02em">SELAVA</h1>
+          <p style="font-size:15px;line-height:1.5">Click below to choose a new password for your account.</p>
+          <p style="margin:24px 0">
+            <a href="${safeUrl}" style="display:inline-block;padding:12px 24px;border-radius:999px;background:#111214;color:#E4E7EA;text-decoration:none;font-weight:600">Reset password</a>
+          </p>
+        </div>
+      `,
+    });
+    if (error) {
+      console.error("[SELAVA RESET MAIL]", error.message);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.error("[SELAVA RESET MAIL]", err instanceof Error ? err.message : "unknown_error");
+    return false;
+  }
 }
 
 /**

@@ -74,9 +74,23 @@ export async function GET(req: NextRequest) {
             completed += 1;
           } else {
             failed += 1;
+            await db
+              .update(schema.fulfillmentJobs)
+              .set({
+                attempts: job.attempts + 1,
+                lastError: (res.error ?? "fulfillment_failed").slice(0, 300),
+                updatedAt: new Date(),
+              })
+              .where(eq(schema.fulfillmentJobs.id, job.id))
+              .catch(() => {});
           }
         } else {
           skipped += 1;
+          await db
+            .update(schema.fulfillmentJobs)
+            .set({ updatedAt: new Date() })
+            .where(eq(schema.fulfillmentJobs.id, job.id))
+            .catch(() => {});
         }
       } else {
         if (!stripe) {
@@ -94,6 +108,15 @@ export async function GET(req: NextRequest) {
             completed += 1;
           } else {
             failed += 1;
+            await db
+              .update(schema.fulfillmentJobs)
+              .set({
+                attempts: job.attempts + 1,
+                lastError: (res.error ?? "fulfillment_failed").slice(0, 300),
+                updatedAt: new Date(),
+              })
+              .where(eq(schema.fulfillmentJobs.id, job.id))
+              .catch(() => {});
           }
         } else if (session.status === "expired") {
           await db
@@ -103,6 +126,11 @@ export async function GET(req: NextRequest) {
           failed += 1;
         } else {
           skipped += 1;
+          await db
+            .update(schema.fulfillmentJobs)
+            .set({ updatedAt: new Date() })
+            .where(eq(schema.fulfillmentJobs.id, job.id))
+            .catch(() => {});
         }
       }
     } catch (err) {

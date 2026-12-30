@@ -88,11 +88,24 @@ export async function POST(req: NextRequest) {
   let subtotalInr = 0;
 
   for (const line of items) {
-    const [dbProd] = await db
-      .select()
-      .from(schema.products)
-      .where(eq(schema.products.id, line.productId))
-      .limit(1);
+    let dbProd;
+    let cws;
+    try {
+      [dbProd] = await db
+        .select()
+        .from(schema.products)
+        .where(eq(schema.products.id, line.productId))
+        .limit(1);
+      cws = dbProd
+        ? await db
+            .select()
+            .from(schema.productColorways)
+            .where(eq(schema.productColorways.productId, dbProd.id))
+        : [];
+    } catch (err) {
+      console.error("[SELAVA STRIPE DB]", err instanceof Error ? err.message : "unknown_error");
+      return NextResponse.json({ error: "database_unavailable" }, { status: 503 });
+    }
 
     if (!dbProd || dbProd.archived) {
       return NextResponse.json(
@@ -101,10 +114,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const cws = await db
-      .select()
-      .from(schema.productColorways)
-      .where(eq(schema.productColorways.productId, dbProd.id));
     const cw = cws.find((c) => c.name === line.colorName);
     if (!cw) {
       return NextResponse.json(

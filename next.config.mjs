@@ -23,7 +23,7 @@ const csp = [
   "font-src 'self'",
   "connect-src 'self' https://api.stripe.com https://api.razorpay.com https://lumberjack.razorpay.com",
   "frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com",
-  "form-action 'self' https://checkout.stripe.com",
+  "form-action 'self' https://checkout.stripe.com https://api.razorpay.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "object-src 'none'",
@@ -39,6 +39,10 @@ const securityHeaders = [
     value: 'camera=(), microphone=(), geolocation=(), payment=(self "https://checkout.razorpay.com" "https://api.razorpay.com")',
   },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  {
+    key: "Strict-Transport-Security",
+    value: "max-age=31536000; includeSubDomains",
+  },
 ];
 
 const nextConfig = {

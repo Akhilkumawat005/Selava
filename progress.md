@@ -26,10 +26,13 @@
   - **`N-09` / `N-10` / `N-11`:** Sanitized upstream Razorpay errors, added `amountMinor >= 100` integer check, `crypto.randomInt` 6-digit order suffix, `safeHref` restricted to `appOrigin`, SHA-256 `timingSafeEqual` bearer comparison in cron, and broadened secret scan (`rzp_live_`, `rzp_test_`, `postgres://`, private keys) across `src/` + `scripts/`.
 
 ## Remaining Deferred Non-Blocking Items
-- **`N-04`:** Atomic stock decrement + aggregate duplicate line quantities + INR-specific free-shipping/promo thresholds + rate limiting on public checkout endpoints.
-- **`N-06`:** Product/colorway validation + `404`/`23503`/`23505` handling in `/api/user/cart` and `/api/user/wishlist`.
-- **`N-08`:** Nonce/hash-based CSP (removing `'unsafe-inline'`), HSTS header, verify Razorpay 3DS `form-action` & `COOP` live once KYC completes.
+- **`N-04`:** Atomic per-size stock decrement inside fulfillment, duplicate-line quantity aggregation, INR-specific free-shipping/promo thresholds, and rate limiting on public checkout endpoints.
+- **`N-08` (partial):** Nonce/hash-based CSP (removing `'unsafe-inline'`, kept for Next.js App Router inline hydration/theme bootstrap until middleware is added), and live verification of Razorpay 3DS `form-action` / `COOP` once KYC completes.
 - **Dependencies:** `npm audit --omit=dev` shows 12 breaking-upgrade advisories triaged in [`SECURITY.md`](SECURITY.md) — held for owner approval.
+
+## Code Hardening Completed After Pass 2
+- **`N-06` resolved:** `POST`/`PATCH /api/user/cart` and `POST /api/user/wishlist` now validate active product/colorway, return `404`/`400`/`409`, cap cart lines at `50`, normalize monograms, handle Postgres `23503`/`23505` cleanly, use `crypto.randomUUID()`, and `.trim()` all strings.
+- **Pass 2 minor nits resolved:** `isSafeImageUrl` now blocks `%2e%2e` and backslashes; `cron/fulfillment` bumps `updatedAt` on skipped/non-thrown failures so open jobs can't starve newer ones; `sendVerificationEmail` and `sendPasswordResetEmail` wrapped in `try/catch`; `next.config.mjs` adds HSTS and `https://api.razorpay.com` to `form-action`.
 
 ## Remaining External Blockers (Owner Actions)
 1. **Razorpay live checkout (`REQ-PAY-RZP`):** Complete PAN/KYC onboarding, add keys in Vercel, register webhook (`payment.captured`, `order.paid`), and redeploy.

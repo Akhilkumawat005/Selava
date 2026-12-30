@@ -258,7 +258,7 @@ export default function CartPage() {
       }
 
       const order = placeOrder(parsed.data, {
-        paymentMethod: "Card · Server-Verified Session",
+        paymentMethod: "Demo Preview · Server-Priced",
         giftNote: giftNote.trim() || undefined,
         serverReceipt,
       });
@@ -272,7 +272,7 @@ export default function CartPage() {
     } catch {
       // Fallback order creation if network request cannot complete
       const order = placeOrder(parsed.data, {
-        paymentMethod: "Card · Order Confirmation",
+        paymentMethod: "Demo Preview · Offline Fallback",
         giftNote: giftNote.trim() || undefined,
       });
       if (order) {

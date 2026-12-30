@@ -8,7 +8,15 @@ import { isAuthConfigured } from "@/lib/env";
 import { requireAdminPrincipal } from "@/lib/identity/principal";
 
 function isSafeImageUrl(url: string): boolean {
-  if (url.startsWith("/images/")) return !url.includes("..");
+  if (url.startsWith("/images/")) {
+    let decoded = url;
+    try {
+      decoded = decodeURIComponent(url);
+    } catch {
+      return false;
+    }
+    return !decoded.includes("..") && !decoded.includes("\\");
+  }
   try {
     const parsed = new URL(url);
     return parsed.protocol === "https:";

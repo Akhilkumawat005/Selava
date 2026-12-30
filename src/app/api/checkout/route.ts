@@ -85,21 +85,33 @@ export async function POST(req: NextRequest) {
     const monoFeeInr = cleanMonogram ? MONOGRAM_FEE_INR : 0;
 
     if (db) {
-      const [dbProd] = await db
-        .select()
-        .from(schema.products)
-        .where(eq(schema.products.id, item.productId))
-        .limit(1);
+      let dbProd;
+      let cws;
+      try {
+        [dbProd] = await db
+          .select()
+          .from(schema.products)
+          .where(eq(schema.products.id, item.productId))
+          .limit(1);
+        cws = dbProd
+          ? await db
+              .select()
+              .from(schema.productColorways)
+              .where(eq(schema.productColorways.productId, dbProd.id))
+          : [];
+      } catch (err) {
+        console.error("[SELAVA CHECKOUT DB]", err instanceof Error ? err.message : "unknown_error");
+        return NextResponse.json(
+          { error: "database_unavailable" },
+          { status: 503 }
+        );
+      }
       if (!dbProd || dbProd.archived) {
         return NextResponse.json(
           { error: `Product not available: ${item.productId}` },
           { status: 404 }
         );
       }
-      const cws = await db
-        .select()
-        .from(schema.productColorways)
-        .where(eq(schema.productColorways.productId, dbProd.id));
       if (!cws.some((c) => c.name === item.colorName)) {
         return NextResponse.json(
           { error: `Invalid colorway "${item.colorName}" for ${item.productId}` },
