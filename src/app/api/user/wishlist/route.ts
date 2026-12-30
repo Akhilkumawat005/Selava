@@ -6,8 +6,8 @@ import * as schema from "@/lib/db/schema";
 import { getRequestPrincipal } from "@/lib/identity/principal";
 
 const toggleSchema = z.object({
-  productId: z.string().min(1),
-  colorName: z.string().min(1),
+  productId: z.string().min(1).max(80),
+  colorName: z.string().min(1).max(80),
 });
 
 export async function GET(req: NextRequest) {

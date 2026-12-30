@@ -275,7 +275,7 @@ sequenceDiagram
 | `GET, POST, PATCH /api/user/cart` | Session (`401`) | Principal-scoped cart persistence in `app_private.cart_items` |
 | `GET, POST /api/user/wishlist` | Session (`401`) | Principal-scoped wishlist toggle in `app_private.wishlist_items` |
 | `POST, PATCH /api/admin/products` | Admin (`401`) | Create, edit, or archive shirts inside `app_private.products` & `product_colorways` |
-| `POST /api/admin/upload` | Admin (`401`) | Validates JPEG/PNG/WebP (≤ 5 MiB) and uploads via service role to `product-images` |
+| `POST /api/admin/upload` | Admin (`401`) | Authenticates first, validates JPEG/PNG/WebP magic bytes (≤ 4 MiB), and uploads via service role to `product-images` |
 | `POST /api/razorpay/order` | Public | Server-priced Razorpay INR order creator (`checkout_intents` snapshot) |
 | `POST /api/razorpay/verify` | Public (HMAC) | Constant-time HMAC-SHA256 verification of `order_id\|payment_id` + idempotent fulfillment |
 | `POST /api/razorpay/webhooks` | Webhook HMAC | Verifies `x-razorpay-signature`; handles `payment.captured` and `order.paid` |
@@ -590,9 +590,9 @@ Complete click-by-click instructions (including Windows PowerShell commands) liv
 | `build` | `npm run build` | Compile production bundle (`33` routes) |
 | `start` | `npm start` | Serve compiled production build |
 | `typecheck` | `npm run typecheck` | Run `tsc --noEmit` |
-| `test` | `npm test` | Run Node.js test suite (`tests/*.test.mjs`) |
+| `test` | `npm test` | Run static + behavioral test suites (`tests/*.test.mjs` & `tests/*.test.ts`) |
 | `check:env` | `npm run check:env` | Validate `.env.local` readiness across all layers |
-| `lint` | `npm run lint` | Run `next lint` |
+| `lint` | `npm run lint` | Requires ESLint initialization first (see `progress.md`) |
 | `db:generate` | `npm run db:generate` | Generate Drizzle Kit migration SQL |
 | `db:migrate` | `npm run db:migrate` | Apply `0000_selava_app_private.sql` |
 | `db:seed` | `npm run db:seed` | Seed the 8 signature shirts (idempotent) |
@@ -604,7 +604,8 @@ Complete click-by-click instructions (including Windows PowerShell commands) liv
 
 | Layer | Status | Coverage |
 | --- | --- | --- |
-| **Asset, Config & Secret Scan** (`tests/store.test.mjs`) | Automated (`4/4` passing) | Verifies every `seed-catalog.ts` image exists on disk (>10 KB), unique SKUs & valid 6-digit hex colors, required SQL migrations/`vercel.json`/`.env.example`/`.gitignore`/CI files, and scans `src/` for hardcoded `sk_live_`, `whsec_`, or `re_` keys |
+| **Asset, Config & Secret Scan** (`tests/store.test.mjs`) | Automated (`5/5` passing) | Verifies every `seed-catalog.ts` image and README screenshot exists, unique SKUs & valid 6-digit hex colors, required SQL migrations/`vercel.json`/`.env.example`/`.gitignore`/CI files, and scans `src/` + `scripts/` for hardcoded secrets or local paths |
+| **Behavioral Unit Suite** (`tests/logic.test.ts`) | Automated (`4/4` passing) | Tests `calculateTotals` minor-unit reconciliation across all 8 shirts × promos, `escapeHtml` / `safeHref` origin restrictions, and constant-time Razorpay HMAC verification via `tsx --test` |
 | **Type Safety & Build** | Automated in CI | `tsc --noEmit` + full `next build` (`33` routes) |
 | **Manual Live Verification** | Completed | Verified `/api/health`, `/api/products`, Better Auth origin enforcement (`401` same-origin / `403` foreign origin), `/api/cron/fulfillment` bearer guard (`401`), and desktop UI renders |
 | **Playwright E2E / Unit API Mocks** | Planned | Not yet added (listed on [Roadmap](#known-limitations--roadmap)) |
@@ -624,7 +625,7 @@ Implemented engineering choices *(no synthetic benchmark scores claimed)*:
 
 ## Error Handling & Recovery
 
-- **Strict input validation (`400`):** Every checkout and admin payload is validated with **Zod**; malformed JSON returns `400 Malformed JSON body`, invalid fields return structured `issues`.
+- **Strict input validation (`400`):** Every checkout, verify, cart, wishlist, and admin payload is validated with **Zod** (`issues` returned on schema failures; malformed JSON returns `400` error JSON).
 - **Fail-closed configuration (`503`):** Unconfigured gateways (Razorpay, Stripe, Storage upload, DB lookup) return explicit `503` JSON errors rather than silently bypassing checks.
 - **Auth & origin guards (`401` / `403`):** Protected user/admin endpoints return `401` without a valid session; `/api/stripe/session` returns `403` for non-owners; Better Auth rejects foreign `Origin` headers with `403 INVALID_ORIGIN`; `/api/cron/fulfillment` rejects missing or spoofed tokens with `401`.
 - **Idempotent order ledger:** `fulfillmentCheckoutSession` checks for an existing `orders` row first and uses `onConflictDoNothing` on `stripe_session_id` so duplicate webhooks safely return `{ ok: true, skipped: true }`.
@@ -737,11 +738,11 @@ See **[`SECURITY.md`](SECURITY.md)** for full vulnerability reporting guidelines
 2. **Never commit secrets** (`.env.local`, API keys, database URLs, or `tsconfig.tsbuildinfo`).
 3. Run the verification suite before opening a PR:
    ```bash
-   npm run lint
-   npm run typecheck
    npm test
+   npm run typecheck
    npm run build
    ```
+   *(Note: `npm run lint` requires initializing ESLint first — see `progress.md`.)*
 4. Open a **Pull Request** describing what changed, why, and attach screenshots for any UI updates.
 
 ---

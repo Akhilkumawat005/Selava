@@ -1,0 +1,160 @@
+{
+  "project": "SELAVA",
+  "mode": "brownfield",
+  "tier": "Tier 2 — Production MVP / Flagship Portfolio",
+  "lastUpdated": "2026-12-30",
+  "allowedStatuses": [
+    "NOT STARTED",
+    "IN PROGRESS",
+    "IMPLEMENTED — NOT VERIFIED",
+    "VERIFIED",
+    "BLOCKED",
+    "NOT APPLICABLE"
+  ],
+  "requirements": [
+    {
+      "id": "REQ-SF-01",
+      "title": "Editorial storefront, hero deck, catalog, PDP, portfolio, and themes",
+      "priority": "P0",
+      "component": "src/app/*, src/components/*",
+      "acceptance": "Home hero masthead unobstructed, PDP gallery/swatches/monogram/size guide working, zero broken local images, fixed light/dark themes.",
+      "status": "VERIFIED",
+      "evidence": "docs/screenshots/*.png, tests/store.test.mjs image check, production build (33 routes), and live Vercel rendering."
+    },
+    {
+      "id": "REQ-CAT-01",
+      "title": "Postgres-backed public catalog with seed fallback",
+      "priority": "P0",
+      "component": "src/app/api/products/route.ts, src/lib/repositories/db-catalog.ts",
+      "acceptance": "GET /api/products returns non-archived shirts from app_private.products with category/size/q filtering and seed fallback when DB absent.",
+      "status": "VERIFIED",
+      "evidence": "Live probe 2026-12-30: GET https://selava-eosin.vercel.app/api/products -> 200 {source:'postgres', count:8}."
+    },
+    {
+      "id": "REQ-DB-01",
+      "title": "Isolated app_private PostgreSQL schema and storage bucket",
+      "priority": "P0",
+      "component": "drizzle/migrations/0000_selava_app_private.sql, supabase/migrations/20261224000000_product_images_storage.sql",
+      "acceptance": "12 tables isolated inside app_private with PUBLIC/anon/authenticated revoked; product-images bucket public-read only.",
+      "status": "VERIFIED",
+      "evidence": "tests/store.test.mjs SQL checks; live /api/health reports database:true, storage:true; /api/products serves Postgres rows."
+    },
+    {
+      "id": "REQ-AUTH-01",
+      "title": "Better Auth sessions, email verification, password reset, origin guard",
+      "priority": "P0",
+      "component": "src/lib/auth/index.ts, src/app/api/auth/[...all]/route.ts, src/lib/identity/principal.ts",
+      "acceptance": "role field non-assignable via sign-up (input:false), origin enforced against BETTER_AUTH_URL, session synced into StoreContext.",
+      "status": "VERIFIED",
+      "evidence": "Live /api/health reports auth:true; previous live probes confirmed 401 INVALID_EMAIL_OR_PASSWORD same-origin and 403 INVALID_ORIGIN cross-origin."
+    },
+    {
+      "id": "REQ-ADMIN-01",
+      "title": "Fail-closed transactional admin product & upload APIs",
+      "priority": "P0",
+      "component": "src/app/api/admin/products/route.ts, src/app/api/admin/upload/route.ts, src/lib/storage/supabase.ts",
+      "acceptance": "Authenticate first (503 if auth unconfigured, 401 if not admin); transactional product+colorways insert; 404 on missing PATCH ID; 409 on duplicate slug/SKU; magic-byte 4 MiB upload check.",
+      "status": "IMPLEMENTED — NOT VERIFIED",
+      "evidence": "Implemented fail-closed auth ordering, db.transaction(), slug/image URL validation, 404/409 handling, and magic-byte 4 MiB checks on 2026-12-30; awaits live authenticated admin end-to-end test after ADMIN_USER_ID promotion."
+    },
+    {
+      "id": "REQ-EMAIL-01",
+      "title": "Idempotent HTML-escaped Resend transactional emails",
+      "priority": "P1",
+      "component": "src/lib/email/resend.ts, src/lib/email/html.ts",
+      "acceptance": "All dynamic HTML escaped, verification/reset links restricted to canonical appOrigin, merchant copy non-blocking, Idempotency-Key scoped by host and order number.",
+      "status": "IMPLEMENTED — NOT VERIFIED",
+      "evidence": "Live /api/health reports resendEmail:true; escapeHtml & safeHref behavior verified by tests/logic.test.ts. End-to-end email send to external recipients awaits custom domain DNS verification in Resend."
+    },
+    {
+      "id": "REQ-CHK-01",
+      "title": "Server-priced checkout snapshots matching exact colorway & reconciling discounts",
+      "priority": "P0",
+      "component": "src/app/api/checkout/route.ts, src/app/api/razorpay/order/route.ts, src/app/api/stripe/checkout/route.ts",
+      "acceptance": "Fail closed (503) if DB absent on paid routes; reject archived/missing DB products (404) and invalid colorways (400); Stripe uses fixed amount_off matching discountCents; /api/checkout disables clientFallback when DB/gateways are active.",
+      "status": "IMPLEMENTED — NOT VERIFIED",
+      "evidence": "Fixed B-01/B-03/B-04/B-05/B-06 on 2026-12-30; minor-unit reconciliation across all 8 shirts & promos verified by tests/logic.test.ts. Live gateway round-trip awaits Razorpay/Stripe credentials."
+    },
+    {
+      "id": "REQ-PAY-RZP",
+      "title": "Live Razorpay INR payments & HMAC webhooks",
+      "priority": "P0",
+      "component": "src/lib/razorpay/index.ts, src/app/api/razorpay/*",
+      "acceptance": "Fail closed (503) without keys; 10s timeout on order creation; constant-time HMAC verification and idempotent fulfillment.",
+      "status": "BLOCKED",
+      "evidence": "Live /api/health reports razorpayCheckout:false, razorpayWebhooks:false. Blocked on owner completing Razorpay PAN/KYC onboarding and adding keys in Vercel."
+    },
+    {
+      "id": "REQ-PAY-STR",
+      "title": "Optional Stripe global Checkout & webhooks",
+      "priority": "P2",
+      "component": "src/lib/stripe/index.ts, src/app/api/stripe/*",
+      "acceptance": "Fail closed (503) without keys; webhook signature verified; order ownership enforced on GET /api/stripe/session.",
+      "status": "NOT APPLICABLE",
+      "evidence": "Stripe is invite-only for new Indian businesses; kept optional for non-India deployments."
+    },
+    {
+      "id": "REQ-CRON-01",
+      "title": "Daily Hobby-compatible fulfillment recovery cron",
+      "priority": "P1",
+      "component": "src/app/api/cron/fulfillment/route.ts, vercel.json",
+      "acceptance": "Daily 0 0 * * * schedule; SHA-256 timing-safe Bearer CRON_SECRET required; dispatches both Stripe and Razorpay jobs ordered oldest-first with retry cap (5 -> needs_attention).",
+      "status": "IMPLEMENTED — NOT VERIFIED",
+      "evidence": "Live auth guard returned 401 without bearer / spoofed x-vercel-cron earlier; multi-provider recovery & retry cap added 2026-12-30. Live job recovery awaits payment credentials."
+    },
+    {
+      "id": "REQ-SEC-01",
+      "title": "HTTP security headers, CSP, Permissions-Policy & secret scan",
+      "priority": "P0",
+      "component": "next.config.mjs, SECURITY.md, tests/store.test.mjs",
+      "acceptance": "CSP/XFO/nosniff/Referrer/Permissions-Policy/COOP served; no secrets or local paths tracked in Git; dependency advisories triaged.",
+      "status": "VERIFIED",
+      "evidence": "Permissions-Policy updated for Razorpay iframe; git ls-files confirms only .env.example; npm audit --omit=dev triaged in SECURITY.md (12 breaking-upgrade advisories held for owner approval)."
+    },
+    {
+      "id": "REQ-CI-01",
+      "title": "Public GitHub CI pipeline & passing README badge",
+      "priority": "P1",
+      "component": ".github/workflows/ci.yml, README.md",
+      "acceptance": "CI runs npm ci, npm test, npm run typecheck, npm run build on Node 22 and passes on main; badge renders passing.",
+      "status": "VERIFIED",
+      "evidence": "2026-12-30 GitHub API check: repo private:false, CI run #3 on b3883fa conclusion:success, Shields.io badge returns 'build: passing'."
+    },
+    {
+      "id": "REQ-LINT-01",
+      "title": "Non-interactive ESLint config & CI gate",
+      "priority": "P2",
+      "component": "package.json, .github/workflows/ci.yml",
+      "acceptance": "npm run lint exits 0 non-interactively without prompting and runs in CI.",
+      "status": "NOT STARTED",
+      "evidence": "Baseline 2026-12-30 confirmed eslint and eslint-config-next are not installed; awaits owner approval to add devDependencies."
+    },
+    {
+      "id": "REQ-E2E-01",
+      "title": "Automated Playwright E2E, axe-core accessibility & Lighthouse CI",
+      "priority": "P2",
+      "component": "tests/",
+      "acceptance": "Automated browse/cart/auth/admin checks, axe-core AA scan, and reproducible Lighthouse measurements.",
+      "status": "NOT STARTED",
+      "evidence": "Currently manual visual QA + Node static/regression tests only."
+    },
+    {
+      "id": "REQ-INV-01",
+      "title": "Atomic stock decrement on fulfillment & DB CHECK/DEFAULT PRIVILEGES migration",
+      "priority": "P1",
+      "component": "drizzle/migrations/, src/lib/fulfillment/index.ts",
+      "acceptance": "Additive migration adds status/amount CHECK constraints and ALTER DEFAULT PRIVILEGES; fulfillment decrements colorway stock transactionally.",
+      "status": "NOT STARTED",
+      "evidence": "Deferred to avoid schema drift against live Supabase DB without coordinated migration run."
+    },
+    {
+      "id": "REQ-PRIV-01",
+      "title": "Privacy notice, DPDP data-retention/erasure flow & legal review",
+      "priority": "P2",
+      "component": "src/app/, SECURITY.md",
+      "acceptance": "Published privacy notice, user data export/deletion endpoint, documented retention periods, and qualified legal review before accepting real customer payments.",
+      "status": "NOT STARTED",
+      "evidence": "Technical minimization exists; formal policy and deletion endpoints remain required before live commercial launch."
+    }
+  ]
+}

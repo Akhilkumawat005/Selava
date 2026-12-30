@@ -1,13 +1,23 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import * as schema from "@/lib/db/schema";
+import { isRazorpayConfigured } from "@/lib/env";
+import { fetchRazorpayOrderPayments } from "@/lib/razorpay";
 import { getStripe } from "@/lib/stripe";
 import { fulfillCheckoutSession } from "@/lib/fulfillment";
 
+const MAX_ATTEMPTS = 5;
+
+function timingSafeBearerEquals(header: string, secret: string): boolean {
+  const actualHash = crypto.createHash("sha256").update(header).digest();
+  const expectedHash = crypto.createHash("sha256").update(`Bearer ${secret}`).digest();
+  return crypto.timingSafeEqual(actualHash, expectedHash);
+}
+
 /**
- * Vercel Cron worker (`/api/cron/fulfillment`, scheduled every 5 minutes).
+ * Vercel Cron worker (`/api/cron/fulfillment`, scheduled daily at 00:00 UTC for Hobby plan).
  * Accepts ONLY `Authorization: Bearer <CRON_SECRET>` (never spoofable `x-vercel-cron: 1`).
  */
 export async function GET(req: NextRequest) {
@@ -17,37 +27,100 @@ export async function GET(req: NextRequest) {
   }
 
   const authHeader = req.headers.get("authorization") ?? "";
-  const expected = `Bearer ${secret}`;
-  const a = Buffer.from(authHeader);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+  if (!timingSafeBearerEquals(authHeader, secret)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const db = getDb();
+  if (!db) {
+    return NextResponse.json({ ok: true, skipped: "database_not_configured" });
+  }
+
   const stripe = getStripe();
-  if (!db || !stripe) {
-    return NextResponse.json({ ok: true, skipped: "services_not_configured" });
+  const rzpReady = isRazorpayConfigured();
+  if (!stripe && !rzpReady) {
+    return NextResponse.json({ ok: true, skipped: "payment_gateways_not_configured" });
   }
 
   const pending = await db
     .select()
     .from(schema.fulfillmentJobs)
     .where(eq(schema.fulfillmentJobs.status, "pending"))
+    .orderBy(asc(schema.fulfillmentJobs.updatedAt))
     .limit(20);
 
   let completed = 0;
+  let failed = 0;
+  let skipped = 0;
+
   for (const job of pending) {
-    const session = await stripe.checkout.sessions.retrieve(job.stripeSessionId);
-    if (session.payment_status === "paid") {
-      const res = await fulfillCheckoutSession({
-        stripeSessionId: job.stripeSessionId,
-        eventId: job.eventId,
-        amountTotal: session.amount_total,
-      });
-      if (res.ok) completed += 1;
+    const isRazorpay = job.stripeSessionId.startsWith("order_");
+    try {
+      if (isRazorpay) {
+        if (!rzpReady) {
+          skipped += 1;
+          continue;
+        }
+        const payments = await fetchRazorpayOrderPayments(job.stripeSessionId);
+        const captured = payments.find((p) => p.status === "captured");
+        if (captured) {
+          const res = await fulfillCheckoutSession({
+            stripeSessionId: job.stripeSessionId,
+            eventId: job.eventId,
+            amountTotal: captured.amount,
+            paymentMethod: "Razorpay (UPI / Card)",
+          });
+          if (res.ok) {
+            completed += 1;
+          } else {
+            failed += 1;
+          }
+        } else {
+          skipped += 1;
+        }
+      } else {
+        if (!stripe) {
+          skipped += 1;
+          continue;
+        }
+        const session = await stripe.checkout.sessions.retrieve(job.stripeSessionId);
+        if (session.payment_status === "paid") {
+          const res = await fulfillCheckoutSession({
+            stripeSessionId: job.stripeSessionId,
+            eventId: job.eventId,
+            amountTotal: session.amount_total,
+          });
+          if (res.ok) {
+            completed += 1;
+          } else {
+            failed += 1;
+          }
+        } else if (session.status === "expired") {
+          await db
+            .update(schema.fulfillmentJobs)
+            .set({ status: "needs_attention", lastError: "stripe_session_expired", updatedAt: new Date() })
+            .where(eq(schema.fulfillmentJobs.id, job.id));
+          failed += 1;
+        } else {
+          skipped += 1;
+        }
+      }
+    } catch (err) {
+      failed += 1;
+      const nextAttempts = job.attempts + 1;
+      const message = (err instanceof Error ? err.message : "unknown_error").slice(0, 300);
+      await db
+        .update(schema.fulfillmentJobs)
+        .set({
+          attempts: nextAttempts,
+          status: nextAttempts >= MAX_ATTEMPTS ? "needs_attention" : "pending",
+          lastError: message,
+          updatedAt: new Date(),
+        })
+        .where(eq(schema.fulfillmentJobs.id, job.id))
+        .catch(() => {});
     }
   }
 
-  return NextResponse.json({ ok: true, checked: pending.length, completed });
+  return NextResponse.json({ ok: true, checked: pending.length, completed, failed, skipped });
 }

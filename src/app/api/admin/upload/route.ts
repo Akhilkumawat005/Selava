@@ -4,6 +4,15 @@ import { requireAdminPrincipal } from "@/lib/identity/principal";
 import { uploadProductImage } from "@/lib/storage/supabase";
 
 export async function POST(req: NextRequest) {
+  // Authenticate and fail closed BEFORE revealing storage configuration status.
+  if (!isAuthConfigured()) {
+    return NextResponse.json({ error: "auth_not_configured" }, { status: 503 });
+  }
+  const admin = await requireAdminPrincipal(req.headers);
+  if (!admin) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+
   if (!isSupabaseStorageConfigured()) {
     return NextResponse.json(
       {
@@ -15,21 +24,14 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Enforce verified admin Principal when Better Auth is live
-  if (isAuthConfigured()) {
-    const admin = await requireAdminPrincipal(req.headers);
-    if (!admin) {
-      return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-    }
-  }
-
   const formData = await req.formData().catch(() => null);
   if (!formData) {
     return NextResponse.json({ error: "Expected multipart/form-data" }, { status: 400 });
   }
 
   const file = formData.get("file");
-  const folder = String(formData.get("folder") ?? "shirts");
+  const rawFolder = formData.get("folder");
+  const folder = typeof rawFolder === "string" ? rawFolder : "shirts";
 
   if (!(file instanceof File)) {
     return NextResponse.json({ error: "Missing 'file' field" }, { status: 400 });

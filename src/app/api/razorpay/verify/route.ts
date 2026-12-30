@@ -7,9 +7,9 @@ import { verifyRazorpayPaymentSignature } from "@/lib/razorpay";
 import { fulfillCheckoutSession } from "@/lib/fulfillment";
 
 const verifySchema = z.object({
-  razorpay_order_id: z.string().min(1),
-  razorpay_payment_id: z.string().min(1),
-  razorpay_signature: z.string().min(1),
+  razorpay_order_id: z.string().trim().min(1).max(80),
+  razorpay_payment_id: z.string().trim().min(1).max(80),
+  razorpay_signature: z.string().trim().min(1).max(160),
 });
 
 /**

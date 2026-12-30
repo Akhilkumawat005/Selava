@@ -7,7 +7,6 @@ import { getDb } from "@/lib/db";
 import * as schema from "@/lib/db/schema";
 import { getRequestPrincipal } from "@/lib/identity/principal";
 import { createRazorpayOrder } from "@/lib/razorpay";
-import { SEED_PRODUCTS } from "@/lib/repositories/seed-catalog";
 import {
   calculateTotals,
   MONOGRAM_FEE_INR,
@@ -17,13 +16,13 @@ import type { OrderLineSnapshot } from "@/types/store";
 
 const requestSchema = z.object({
   currency: z.enum(["INR", "USD"]).default("INR"),
-  promoCode: z.string().max(24).optional(),
-  giftNote: z.string().max(240).optional(),
+  promoCode: z.string().trim().max(24).optional(),
+  giftNote: z.string().trim().max(240).optional(),
   items: z
     .array(
       z.object({
-        productId: z.string().min(1),
-        colorName: z.string().min(1),
+        productId: z.string().trim().min(1).max(80),
+        colorName: z.string().trim().min(1).max(80),
         size: z.enum(["XS", "S", "M", "L", "XL", "XXL"]),
         quantity: z.number().int().min(1).max(20),
         monogram: z.string().max(3).optional(),
@@ -32,22 +31,21 @@ const requestSchema = z.object({
     .min(1)
     .max(100),
   shippingAddress: z.object({
-    fullName: z.string().min(2),
-    email: z.string().email(),
-    phone: z.string().min(7),
-    line1: z.string().min(4),
-    line2: z.string().optional(),
-    city: z.string().min(2),
-    state: z.string().min(2),
-    postalCode: z.string().min(3),
-    country: z.string().min(2),
+    fullName: z.string().trim().min(2).max(120),
+    email: z.string().trim().email().max(180),
+    phone: z.string().trim().min(7).max(32),
+    line1: z.string().trim().min(4).max(200),
+    line2: z.string().trim().max(200).optional(),
+    city: z.string().trim().min(2).max(100),
+    state: z.string().trim().min(2).max(100),
+    postalCode: z.string().trim().min(3).max(24),
+    country: z.string().trim().min(2).max(100),
   }),
 });
 
 /**
  * Server-priced Razorpay Order endpoint (India-first: UPI, GPay, PhonePe,
- * RuPay, Cards, NetBanking). Always charges INR paise (or USD cents if
- * international payments are enabled on your Razorpay account).
+ * RuPay, Cards, NetBanking). Charges INR paise strictly from Postgres catalog.
  */
 export async function POST(req: NextRequest) {
   if (!isRazorpayConfigured()) {
@@ -56,6 +54,15 @@ export async function POST(req: NextRequest) {
         error: "razorpay_not_configured",
         message: "Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in .env.local or Vercel.",
       },
+      { status: 503 }
+    );
+  }
+
+  // Fail closed: never create a paid external order without a DB checkout_intents snapshot.
+  const db = getDb();
+  if (!db) {
+    return NextResponse.json(
+      { error: "database_not_configured" },
       { status: 503 }
     );
   }
@@ -76,81 +83,58 @@ export async function POST(req: NextRequest) {
   }
 
   const { items, promoCode, giftNote, shippingAddress } = parsed.data;
-  // Domestic Razorpay accounts default to INR; use USD only if explicitly requested & enabled
-  const chargeCurrency: "INR" | "USD" = parsed.data.currency === "USD" ? "INR" : "INR";
+  const chargeCurrency = "INR" as const;
   const principal = await getRequestPrincipal(req.headers);
-  const db = getDb();
 
   const snapshots: OrderLineSnapshot[] = [];
   let subtotalUsd = 0;
   let subtotalInr = 0;
 
   for (const line of items) {
-    let priceUsd = 0;
-    let priceInr = 0;
-    let name = "";
-    let slug = "";
-    let category: OrderLineSnapshot["category"] = "poplin";
-    let colorHex = "#111214";
-    let image = "";
+    const [dbProd] = await db
+      .select()
+      .from(schema.products)
+      .where(eq(schema.products.id, line.productId))
+      .limit(1);
 
-    if (db) {
-      const [dbProd] = await db
-        .select()
-        .from(schema.products)
-        .where(eq(schema.products.id, line.productId))
-        .limit(1);
-      if (dbProd && !dbProd.archived) {
-        const [cw] = await db
-          .select()
-          .from(schema.productColorways)
-          .where(eq(schema.productColorways.productId, dbProd.id))
-          .limit(1);
-        priceUsd = Math.round(dbProd.priceUsdCents / 100);
-        priceInr = Math.round(dbProd.priceInrPaise / 100);
-        name = dbProd.name;
-        slug = dbProd.slug;
-        category = dbProd.category as OrderLineSnapshot["category"];
-        colorHex = cw?.hex ?? "#111214";
-        image = cw?.images?.[0] ?? "";
-      }
+    if (!dbProd || dbProd.archived) {
+      return NextResponse.json(
+        { error: `Product not available: ${line.productId}` },
+        { status: 404 }
+      );
     }
 
-    if (!name) {
-      const seed = SEED_PRODUCTS.find((p) => p.id === line.productId && !p.archived);
-      if (!seed) {
-        return NextResponse.json(
-          { error: `Product not available: ${line.productId}` },
-          { status: 404 }
-        );
-      }
-      const cw = seed.colorways.find((c) => c.name === line.colorName) ?? seed.colorways[0];
-      priceUsd = seed.priceUsd;
-      priceInr = seed.priceInr;
-      name = seed.name;
-      slug = seed.slug;
-      category = seed.category;
-      colorHex = cw.hex;
-      image = cw.images[0];
+    const cws = await db
+      .select()
+      .from(schema.productColorways)
+      .where(eq(schema.productColorways.productId, dbProd.id));
+    const cw = cws.find((c) => c.name === line.colorName);
+    if (!cw) {
+      return NextResponse.json(
+        { error: `Invalid colorway "${line.colorName}" for ${line.productId}` },
+        { status: 400 }
+      );
     }
 
+    const priceUsd = Math.round(dbProd.priceUsdCents / 100);
+    const priceInr = Math.round(dbProd.priceInrPaise / 100);
     const monogram = line.monogram?.trim().toUpperCase().replace(/[^A-Z]/g, "").slice(0, 3) || undefined;
     const unitUsd = priceUsd + (monogram ? MONOGRAM_FEE_USD : 0);
     const unitInr = priceInr + (monogram ? MONOGRAM_FEE_INR : 0);
 
     snapshots.push({
       productId: line.productId,
-      slug,
-      name,
-      category,
-      colorName: line.colorName,
-      colorHex,
+      slug: dbProd.slug,
+      name: dbProd.name,
+      category: dbProd.category as OrderLineSnapshot["category"],
+      colorName: cw.name,
+      colorHex: cw.hex,
       size: line.size,
       quantity: line.quantity,
       monogram,
       unitPriceUsd: unitUsd,
       unitPriceInr: unitInr,
-      image,
+      image: cw.images[0] ?? "",
     });
 
     subtotalUsd += unitUsd * line.quantity;
@@ -163,43 +147,39 @@ export async function POST(req: NextRequest) {
   const shippingPaise = Math.round(calc.shippingInr * 100);
   const totalPaise = Math.round(calc.totalInr * 100);
 
-  const intentId = `ci_rzp_${crypto.randomUUID().slice(0, 14)}`;
+  const intentId = `ci_rzp_${crypto.randomUUID()}`;
 
-  if (db) {
-    await db.insert(schema.checkoutIntents).values({
-      id: intentId,
-      principalId: principal?.id ?? null,
-      status: "open",
-      currency: chargeCurrency,
-      promoCode: calc.promo?.code,
-      subtotalCents: subtotalPaise,
-      discountCents: discountPaise,
-      shippingCents: shippingPaise,
-      totalCents: totalPaise,
-      snapshotItems: snapshots,
-      shippingAddress,
-      giftNote: giftNote?.trim() || null,
-      expiresAt: new Date(Date.now() + 30 * 60 * 1000),
-    });
-  }
+  await db.insert(schema.checkoutIntents).values({
+    id: intentId,
+    principalId: principal?.id ?? null,
+    status: "open",
+    currency: chargeCurrency,
+    promoCode: calc.promo?.code,
+    subtotalCents: subtotalPaise,
+    discountCents: discountPaise,
+    shippingCents: shippingPaise,
+    totalCents: totalPaise,
+    snapshotItems: snapshots,
+    shippingAddress,
+    giftNote: giftNote || null,
+    expiresAt: new Date(Date.now() + 30 * 60 * 1000),
+  });
 
   try {
     const rzpOrder = await createRazorpayOrder({
       amountMinor: totalPaise,
       currency: chargeCurrency,
-      receipt: intentId,
+      receipt: intentId.slice(0, 40),
       notes: {
         checkout_intent_id: intentId,
         customer_email: shippingAddress.email,
       },
     });
 
-    if (db) {
-      await db
-        .update(schema.checkoutIntents)
-        .set({ stripeSessionId: rzpOrder.id })
-        .where(eq(schema.checkoutIntents.id, intentId));
-    }
+    await db
+      .update(schema.checkoutIntents)
+      .set({ stripeSessionId: rzpOrder.id })
+      .where(eq(schema.checkoutIntents.id, intentId));
 
     return NextResponse.json({
       orderId: rzpOrder.id,
@@ -214,8 +194,14 @@ export async function POST(req: NextRequest) {
       },
     });
   } catch (err) {
+    await db
+      .update(schema.checkoutIntents)
+      .set({ status: "expired" })
+      .where(eq(schema.checkoutIntents.id, intentId))
+      .catch(() => {});
+    console.error("[SELAVA RAZORPAY ORDER]", err instanceof Error ? err.message : "unknown_error");
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "razorpay_order_failed" },
+      { error: "razorpay_order_failed" },
       { status: 502 }
     );
   }

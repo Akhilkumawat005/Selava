@@ -6,15 +6,15 @@ import * as schema from "@/lib/db/schema";
 import { getRequestPrincipal } from "@/lib/identity/principal";
 
 const addSchema = z.object({
-  productId: z.string().min(1),
-  colorName: z.string().min(1),
+  productId: z.string().min(1).max(80),
+  colorName: z.string().min(1).max(80),
   size: z.enum(["XS", "S", "M", "L", "XL", "XXL"]),
   quantity: z.number().int().min(1).max(20).default(1),
   monogram: z.string().max(3).optional(),
 });
 
 const patchSchema = z.object({
-  id: z.string().min(1),
+  id: z.string().min(1).max(80),
   quantity: z.number().int().min(0).max(20),
 });
 

@@ -1,5 +1,10 @@
+import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { getDb } from "@/lib/db";
+import * as schema from "@/lib/db/schema";
+import { isRazorpayConfigured, isStripeCheckoutConfigured } from "@/lib/env";
 import { SEED_PRODUCTS } from "@/lib/repositories/seed-catalog";
 import {
   calculateTotals,
@@ -9,21 +14,20 @@ import {
 
 const checkoutSchema = z.object({
   currency: z.enum(["USD", "INR"]),
-  promoCode: z.string().max(24).optional(),
-  giftNote: z.string().max(240).optional(),
+  promoCode: z.string().trim().max(24).optional(),
+  giftNote: z.string().trim().max(240).optional(),
   items: z
     .array(
       z.object({
-        productId: z.string().min(1),
-        colorName: z.string().min(1),
+        productId: z.string().trim().min(1).max(80),
+        colorName: z.string().trim().min(1).max(80),
         size: z.enum(["XS", "S", "M", "L", "XL", "XXL"]),
         quantity: z.number().int().min(1).max(20),
         monogram: z.string().max(3).optional(),
-        // For user-created Admin Studio products stored locally in demo mode,
-        // fallback metadata is accepted strictly with sane bounds.
+        // Accepted strictly in credential-free local demo mode only (ignored when DB or live payments exist).
         clientFallback: z
           .object({
-            name: z.string(),
+            name: z.string().trim().min(1).max(120),
             priceUsd: z.number().min(10).max(5000),
             priceInr: z.number().min(500).max(500000),
           })
@@ -33,22 +37,22 @@ const checkoutSchema = z.object({
     .min(1)
     .max(100),
   shippingAddress: z.object({
-    fullName: z.string().min(2),
-    email: z.string().email(),
-    phone: z.string().min(7),
-    line1: z.string().min(4),
-    line2: z.string().optional(),
-    city: z.string().min(2),
-    state: z.string().min(2),
-    postalCode: z.string().min(3),
-    country: z.string().min(2),
+    fullName: z.string().trim().min(2).max(120),
+    email: z.string().trim().email().max(180),
+    phone: z.string().trim().min(7).max(32),
+    line1: z.string().trim().min(4).max(200),
+    line2: z.string().trim().max(200).optional(),
+    city: z.string().trim().min(2).max(100),
+    state: z.string().trim().min(2).max(100),
+    postalCode: z.string().trim().min(3).max(24),
+    country: z.string().trim().min(2).max(100),
   }),
 });
 
 /**
- * Server-priced checkout intent endpoint matching the MarcosCamara01 reference
- * contract: prices and promo discounts are recomputed strictly on the server
- * from the canonical catalog instead of trusting client totals.
+ * Server-priced checkout preview/demo calculation endpoint.
+ * When Postgres is configured, prices are read strictly from `app_private.products`
+ * (never trusting clientFallback or falling back to archived seed records).
  */
 export async function POST(req: NextRequest) {
   let body: unknown;
@@ -67,33 +71,69 @@ export async function POST(req: NextRequest) {
   }
 
   const { items, promoCode } = parsed.data;
+  const db = getDb();
+  const allowLocalFallback =
+    !db && !isRazorpayConfigured() && !isStripeCheckoutConfigured();
 
   let subtotalUsd = 0;
   let subtotalInr = 0;
   let seedVerified = true;
 
   for (const item of items) {
-    const seedProd = SEED_PRODUCTS.find((p) => p.id === item.productId);
-    const monoFeeUsd = item.monogram?.trim() ? MONOGRAM_FEE_USD : 0;
-    const monoFeeInr = item.monogram?.trim() ? MONOGRAM_FEE_INR : 0;
+    const cleanMonogram = item.monogram?.trim().toUpperCase().replace(/[^A-Z]/g, "").slice(0, 3) || "";
+    const monoFeeUsd = cleanMonogram ? MONOGRAM_FEE_USD : 0;
+    const monoFeeInr = cleanMonogram ? MONOGRAM_FEE_INR : 0;
 
-    if (seedProd) {
-      subtotalUsd += (seedProd.priceUsd + monoFeeUsd) * item.quantity;
-      subtotalInr += (seedProd.priceInr + monoFeeInr) * item.quantity;
-    } else if (item.clientFallback) {
-      seedVerified = false;
-      subtotalUsd += (item.clientFallback.priceUsd + monoFeeUsd) * item.quantity;
-      subtotalInr += (item.clientFallback.priceInr + monoFeeInr) * item.quantity;
+    if (db) {
+      const [dbProd] = await db
+        .select()
+        .from(schema.products)
+        .where(eq(schema.products.id, item.productId))
+        .limit(1);
+      if (!dbProd || dbProd.archived) {
+        return NextResponse.json(
+          { error: `Product not available: ${item.productId}` },
+          { status: 404 }
+        );
+      }
+      const cws = await db
+        .select()
+        .from(schema.productColorways)
+        .where(eq(schema.productColorways.productId, dbProd.id));
+      if (!cws.some((c) => c.name === item.colorName)) {
+        return NextResponse.json(
+          { error: `Invalid colorway "${item.colorName}" for ${item.productId}` },
+          { status: 400 }
+        );
+      }
+      subtotalUsd += (Math.round(dbProd.priceUsdCents / 100) + monoFeeUsd) * item.quantity;
+      subtotalInr += (Math.round(dbProd.priceInrPaise / 100) + monoFeeInr) * item.quantity;
     } else {
-      return NextResponse.json(
-        { error: `Unknown product ${item.productId}` },
-        { status: 404 }
-      );
+      const seedProd = SEED_PRODUCTS.find((p) => p.id === item.productId && !p.archived);
+      if (seedProd) {
+        if (!seedProd.colorways.some((c) => c.name === item.colorName)) {
+          return NextResponse.json(
+            { error: `Invalid colorway "${item.colorName}" for ${item.productId}` },
+            { status: 400 }
+          );
+        }
+        subtotalUsd += (seedProd.priceUsd + monoFeeUsd) * item.quantity;
+        subtotalInr += (seedProd.priceInr + monoFeeInr) * item.quantity;
+      } else if (allowLocalFallback && item.clientFallback) {
+        seedVerified = false;
+        subtotalUsd += (item.clientFallback.priceUsd + monoFeeUsd) * item.quantity;
+        subtotalInr += (item.clientFallback.priceInr + monoFeeInr) * item.quantity;
+      } else {
+        return NextResponse.json(
+          { error: `Unknown product ${item.productId}` },
+          { status: 404 }
+        );
+      }
     }
   }
 
   const totals = calculateTotals(subtotalUsd, subtotalInr, promoCode);
-  const rand = Math.floor(1000 + Math.random() * 9000);
+  const rand = crypto.randomInt(100000, 999999);
   const sessionId = `cs_srv_${Date.now().toString(36)}_${rand}`;
   const orderNumber = `SLV-${new Date().getFullYear()}-${rand}`;
 

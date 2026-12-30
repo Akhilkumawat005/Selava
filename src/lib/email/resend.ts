@@ -3,6 +3,8 @@ import { Resend } from "resend";
 import { getAppOrigin, isResendConfigured } from "@/lib/env";
 import type { OrderLineSnapshot } from "@/types/store";
 
+import { escapeHtml, safeHref } from "./html";
+
 let cachedResend: Resend | null = null;
 
 function getResend(): Resend | null {
@@ -38,6 +40,9 @@ export async function sendVerificationEmail(params: {
     return false;
   }
 
+  const safeName = escapeHtml(params.name || "there");
+  const safeUrl = safeHref(params.url, getAppOrigin());
+
   const { error } = await client.emails.send({
     from: getFrom(),
     to: [params.to],
@@ -45,9 +50,9 @@ export async function sendVerificationEmail(params: {
     html: `
       <div style="font-family:system-ui,sans-serif;max-width:520px;margin:0 auto;padding:32px;color:#111214;background:#F6F7F8;border-radius:16px">
         <h1 style="font-size:28px;margin:0 0 12px;letter-spacing:-0.02em">SELAVA</h1>
-        <p style="font-size:15px;line-height:1.5">Hi ${params.name || "there"}, confirm your email address to activate your SELAVA account.</p>
+        <p style="font-size:15px;line-height:1.5">Hi ${safeName}, confirm your email address to activate your SELAVA account.</p>
         <p style="margin:24px 0">
-          <a href="${params.url}" style="display:inline-block;padding:12px 24px;border-radius:999px;background:#111214;color:#E4E7EA;text-decoration:none;font-weight:600">Confirm email</a>
+          <a href="${safeUrl}" style="display:inline-block;padding:12px 24px;border-radius:999px;background:#111214;color:#E4E7EA;text-decoration:none;font-weight:600">Confirm email</a>
         </p>
         <p style="font-size:12px;color:#555">This link expires in 1 hour. If you didn't request this, you can safely ignore this message.</p>
       </div>
@@ -68,6 +73,8 @@ export async function sendPasswordResetEmail(params: {
     return false;
   }
 
+  const safeUrl = safeHref(params.url, getAppOrigin());
+
   const { error } = await client.emails.send({
     from: getFrom(),
     to: [params.to],
@@ -77,7 +84,7 @@ export async function sendPasswordResetEmail(params: {
         <h1 style="font-size:28px;margin:0 0 12px;letter-spacing:-0.02em">SELAVA</h1>
         <p style="font-size:15px;line-height:1.5">Click below to choose a new password for your account.</p>
         <p style="margin:24px 0">
-          <a href="${params.url}" style="display:inline-block;padding:12px 24px;border-radius:999px;background:#111214;color:#E4E7EA;text-decoration:none;font-weight:600">Reset password</a>
+          <a href="${safeUrl}" style="display:inline-block;padding:12px 24px;border-radius:999px;background:#111214;color:#E4E7EA;text-decoration:none;font-weight:600">Reset password</a>
         </p>
       </div>
     `,
@@ -110,14 +117,19 @@ export async function sendOrderConfirmationEmail(params: {
       (item) =>
         `<tr>
           <td style="padding:10px 0;border-bottom:1px solid #e4e7ea">
-            <strong>${item.name}</strong><br/>
-            <span style="font-size:12px;color:#555">${item.colorName} · Size ${item.size} × ${item.quantity}${
-              item.monogram ? ` · Monogram ${item.monogram}` : ""
+            <strong>${escapeHtml(item.name)}</strong><br/>
+            <span style="font-size:12px;color:#555">${escapeHtml(item.colorName)} · Size ${escapeHtml(item.size)} × ${item.quantity}${
+              item.monogram ? ` · Monogram ${escapeHtml(item.monogram)}` : ""
             }</span>
           </td>
         </tr>`
     )
     .join("");
+
+  const safeOrderNumber = escapeHtml(params.orderNumber);
+  const safeTotal = escapeHtml(params.totalFormatted);
+  const safeNote = params.giftNote ? escapeHtml(params.giftNote) : "";
+  const safeCustomer = escapeHtml(params.to);
 
   const idempotencyKey = `${hostScope()}/order-confirm/${params.orderNumber}`;
 
@@ -130,14 +142,14 @@ export async function sendOrderConfirmationEmail(params: {
         <div style="font-family:system-ui,sans-serif;max-width:560px;margin:0 auto;padding:32px;color:#111214;background:#F6F7F8;border-radius:20px">
           <p style="font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:#666;margin:0 0 8px">SELAVA SHIRT HOUSE</p>
           <h1 style="font-size:32px;margin:0 0 8px;letter-spacing:-0.02em">Thank you for your order.</h1>
-          <p style="font-size:14px;color:#444;margin:0 0 24px">Order <strong>${params.orderNumber}</strong> is confirmed and entering our atelier queue.</p>
+          <p style="font-size:14px;color:#444;margin:0 0 24px">Order <strong>${safeOrderNumber}</strong> is confirmed and entering our atelier queue.</p>
           <table style="width:100%;border-collapse:collapse;margin-bottom:20px">${rows}</table>
           ${
-            params.giftNote
-              ? `<p style="font-size:13px;background:#E4E7EA;padding:12px;border-radius:12px"><em>Atelier note:</em> “${params.giftNote}”</p>`
+            safeNote
+              ? `<p style="font-size:13px;background:#E4E7EA;padding:12px;border-radius:12px"><em>Atelier note:</em> “${safeNote}”</p>`
               : ""
           }
-          <p style="font-size:18px;font-weight:600;margin:16px 0 0">Total paid: ${params.totalFormatted}</p>
+          <p style="font-size:18px;font-weight:600;margin:16px 0 0">Total paid: ${safeTotal}</p>
         </div>
       `,
     },
@@ -148,19 +160,26 @@ export async function sendOrderConfirmationEmail(params: {
     return { sent: false, error: error.message };
   }
 
-  // Optional merchant notification copy
+  // Optional best-effort merchant notification copy (never blocks customer confirmation state)
   const merchantTo =
     process.env.EMAIL_CONTACT_TO?.trim() || process.env.ADMIN_EMAIL?.trim();
   if (merchantTo) {
-    await client.emails.send(
-      {
-        from: getFrom(),
-        to: [merchantTo],
-        subject: `New order ${params.orderNumber} (${params.totalFormatted})`,
-        html: `<p>New SELAVA order <strong>${params.orderNumber}</strong> from ${params.to} — ${params.totalFormatted} (${params.items.length} line(s)).</p>`,
-      },
-      { idempotencyKey: `${hostScope()}/merchant-notify/${params.orderNumber}` }
-    );
+    try {
+      const { error: merchantErr } = await client.emails.send(
+        {
+          from: getFrom(),
+          to: [merchantTo],
+          subject: `New order ${params.orderNumber} (${params.totalFormatted})`,
+          html: `<p>New SELAVA order <strong>${safeOrderNumber}</strong> from ${safeCustomer} — ${safeTotal} (${params.items.length} line(s)).</p>`,
+        },
+        { idempotencyKey: `${hostScope()}/merchant-notify/${params.orderNumber}` }
+      );
+      if (merchantErr) {
+        console.error("[SELAVA MERCHANT MAIL]", merchantErr.message);
+      }
+    } catch (err) {
+      console.error("[SELAVA MERCHANT MAIL]", err instanceof Error ? err.message : "unknown_error");
+    }
   }
 
   return { sent: true };
